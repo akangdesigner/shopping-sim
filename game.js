@@ -444,15 +444,17 @@ function makePerson(o) {
   cyl(0.055, 0.065, 0.14, skin, 0, 1.55, 0, root);
   if (!o.female) ball(pants, 0, 0.93, 0, 0.172, 0.13, 0.13, root);
   const head = new THREE.Group(); head.position.y = 1.74; root.add(head);
-  ball(skin, 0, 0, 0, 0.135, 0.17, 0.15, head);
-  ball(skin, 0, -0.02, 0.15, 0.018, 0.025, 0.02, head);
+  const faceSkin = skin.clone(), brows = [], eyes = []; // 臉色要能單獨變紅
+  ball(faceSkin, 0, 0, 0, 0.135, 0.17, 0.15, head);
+  ball(faceSkin, 0, -0.02, 0.15, 0.018, 0.025, 0.02, head);
   for (const e of [-1, 1]) {
-    ball(mat('#ffffff', 0.3), e * 0.05, 0.02, 0.128, 0.024, 0.016, 0.014, head);
+    eyes.push(ball(mat('#ffffff', 0.3), e * 0.05, 0.02, 0.128, 0.024, 0.016, 0.014, head));
     ball(mat('#2b1d16', 0.2), e * 0.05, 0.02, 0.14, 0.012, 0.014, 0.008, head);
-    const br = box(0.045, 0.009, 0.012, hairM, e * 0.05, 0.058, 0.138, head); br.rotation.z = -e * -0.06;
+    const br = box(0.045, 0.009, 0.012, hairM, e * 0.05, 0.058, 0.138, head); br.rotation.z = e * 0.06; br.userData.e = e; brows.push(br);
     ball(skin, e * 0.135, 0, 0, 0.018, 0.032, 0.022, head);
   }
-  ball(mat(o.female ? '#b9434f' : '#a8685c', 0.5), 0, -0.075, 0.13, 0.03, 0.009, 0.012, head);
+  const mouth = mesh(new THREE.TorusGeometry(0.034, 0.0075, 8, 18, Math.PI), mat(o.female ? '#b9434f' : '#a8685c', 0.5), 0, -0.078, 0.137, head, false);
+  mouth.scale.y = -0.4; // 負＝微笑，正＝嘴角往下
   let skirt = null;
   if (o.female) {
     ball(hairM, 0, 0.045, -0.035, 0.158, 0.165, 0.155, head);
@@ -477,7 +479,7 @@ function makePerson(o) {
     arms.push(ap);
   }
   scene.add(g);
-  return { g, root, head, legs, arms, body, skirt, sleeves, phase: 0 };
+  return { g, root, head, legs, arms, body, skirt, sleeves, face: { mouth, brows, eyes, skin: faceSkin, base: faceSkin.color.clone() }, phase: 0 };
 }
 function animWalk(p, speed, dt) {
   p.phase += speed * dt * 3.2;
@@ -556,6 +558,7 @@ function setTask(t) { $('task').textContent = t; $('task').classList.toggle('hid
 function changeMood(d, why) {
   if (d < 0 && fx.shield) { fx.shield = false; toast(`${why ? why + '：' : ''}免死金牌擋掉了`, 'good'); return; }
   S.mood = clamp(S.mood + d, 0, 100);
+  F.react = clamp(-d / 30, -0.35, 0.4);
   if (why) toast(`${why}　怒氣 ${d > 0 ? '-' : '+'}${Math.abs(d)}`, d > 0 ? 'good' : 'bad');
 }
 function addBags(n, why) {
@@ -951,6 +954,27 @@ function faceToward(p) { return Math.atan2(p.x - H.pos.x, p.z - H.pos.z); }
 function herWalkTo(points) {
   return new Promise(r => { H.path = points.map(p => p.clone()); H.pathDone = r; H.state = 'path'; });
 }
+// 她的表情跟著怒氣走；剛被惹到或被哄到會先有一下反應
+const F = { v: 0.2, react: 0 };
+const angrySkin = new THREE.Color('#e0533f');
+const vein = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, toneMapped: false, map: canvasTex(128, 128, g => { g.font = '100px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('💢', 64, 70); }) }));
+vein.scale.set(0.24, 0.24, 1); vein.position.set(0.17, 0.2, 0.02); vein.visible = false; her.head.add(vein);
+function updateFace(dt) {
+  F.react *= Math.max(0, 1 - dt * 0.9);
+  const want = clamp((100 - S.mood) / 100 + F.react, 0, 1);
+  F.v += (want - F.v) * Math.min(1, dt * 7);
+  const v = F.v, f = her.face, mad = clamp((v - 0.35) / 0.5, 0, 1);
+  f.mouth.scale.y = clamp((v - 0.42) * 2.4, -1, 1);                 // 笑 → 一直線 → 嘴角往下
+  f.mouth.scale.x = 1.15 - mad * 0.3;
+  f.mouth.position.y = -0.076 - f.mouth.scale.y * 0.018;
+  f.brows.forEach(b => { b.rotation.z = b.userData.e * (-0.12 + mad * 0.68); b.position.y = 0.064 - mad * 0.016; b.scale.y = 1 + mad * 0.7; });
+  f.eyes.forEach(e => { e.scale.y = 0.017 - mad * 0.006; });        // 瞇眼
+  f.skin.color.copy(f.base).lerp(angrySkin, clamp((v - 0.55) / 0.45, 0, 1) * 0.6);
+  vein.visible = v > 0.68;
+  if (vein.visible) vein.scale.setScalar(0.24 + Math.sin(performance.now() / 90) * 0.03);
+  $('herFace').textContent = v < 0.25 ? '😊' : v < 0.45 ? '🙂' : v < 0.6 ? '😒' : v < 0.8 ? '😠' : '🤬';
+}
+
 let lostT = 0, bumpCD = 0;
 
 function updateHer(dt) {
@@ -965,16 +989,16 @@ function updateHer(dt) {
       const ty = faceToward(P.pos);
       H.yaw = wrap(H.yaw + clamp(wrap(ty - H.yaw), -10 * dt, 10 * dt));
       cone.visible = true; cone.position.set(H.pos.x, 0.04, H.pos.z); cone.rotation.y = H.yaw;
-      if (H.look.t > 0.25 && !H.look.judged) {
+      if (H.look.t > 0.6 && !H.look.judged) {
         H.look.judged = true;
         if (P.sitting) { S.stats.caught++; changeMood(-12, '偷懶被抓'); say('你又坐下了？'); S.lastLine = '我只是坐一下'; }
         else if (M.phone) { S.stats.caught++; changeMood(-10, '滑手機被抓'); say('你在跟誰聊？'); S.lastLine = '我在看時間'; }
         else if (M.smile) { changeMood(4, '笑得很自然'); say('你今天心情很好耶'); }
-        else if (S.stamina < 60) { changeMood(-5, '臉很臭'); say('你臉很臭欸'); }
+        else { changeMood(-6, '沒有笑'); say(pick(['你臉很臭欸', '你是不是不想陪我', '笑一下會怎樣'])); S.lastLine = '我天生就長這樣'; }
         const lostBag = dropped.find(d => !d.noticed);
         if (lostBag) { lostBag.noticed = true; changeMood(-8, '她發現袋子不見'); say('我的袋子咧？'); }
       }
-      if (H.look.t > 1.6) { H.look = null; cone.visible = false; $('warn').classList.remove('on'); }
+      if (H.look.t > 1.9) { H.look = null; cone.visible = false; $('warn').classList.remove('on'); }
     }
   } else if (H.state === 'walk') {
     moveSpeed = 2.3;
@@ -1023,7 +1047,7 @@ function updateHer(dt) {
     if (H.lookT <= 0) {
       H.lookT = rand(8, 15);
       H.look = { phase: 'twitch', t: 0 };
-      $('warn').textContent = '她好像要回頭了，快笑'; $('warn').classList.add('on');
+      $('warn').textContent = '她要回頭了，按住假笑！'; $('warn').classList.add('on');
     }
   }
   // 走廊上的問題
@@ -1192,14 +1216,15 @@ async function clothesEvent(shop) {
   await wait(2.2);
   await waitPlayerNear(9, shop.name);
   H.yawOverride = faceToward(P.pos);
-  say('這些先幫我拿著', 2);
   setTask('接住她丟過來的衣服');
-  await wait(1);
   let caught = 0;
   const n = S.t > GAME_SECONDS * 0.5 ? 4 : 3;
   for (let k = 0; k < n && !S.over; k++) {
     H.yawOverride = faceToward(P.pos);
+    say(['衣服幫我拿一下', '這件也幫我拿一下', '還有這件', '這件也要'][k], 2);
     her.arms[1].rotation.x = -2.2;
+    await wait(1);
+    if (S.over) return;
     const a = rand(0, Math.PI * 2), r = rand(1.4, 2.8);
     const target = V(P.pos.x + Math.cos(a) * r, 0, P.pos.z + Math.sin(a) * r);
     const xs = [shop.fx + shop.side * 1, shop.fx + shop.side * 9.2].sort((p, q) => p - q);
@@ -1219,9 +1244,10 @@ async function clothesEvent(shop) {
     her.arms[1].rotation.x = 0;
     scene.remove(ring);
     if (Math.hypot(P.pos.x - target.x, P.pos.z - target.z) < 1.15 && !P.sitting) {
-      scene.remove(cloth); caught++; S.stats.catches++; addBags(1); toast('接住了', 'good');
+      scene.remove(cloth); caught++; S.stats.catches++; addBags(1); toast('接住了', 'good'); say(pick(['謝啦', '拿好喔']), 1.2);
     } else {
-      cloth.position.y = 0.08; changeMood(-7, '掉地上'); say('掉地上了啦！');
+      for (let v = 0; cloth.position.y > 0.06;) { await nextFrame(); v += 9 * lastDt; cloth.position.y = Math.max(0.05, cloth.position.y - v * lastDt); }
+      changeMood(-7, '衣服掉了'); say('掉地上了啦！'); await wait(0.9);
       setTimeout(() => scene.remove(cloth), 6000);
     }
     await wait(0.7);
@@ -1567,6 +1593,7 @@ function loop(now) {
     me.g.position.copy(P.pos); me.g.rotation.y = P.yaw;
     camYaw = Math.PI + Math.sin(now / 3000) * 0.3;
   }
+  updateFace(dt);
   updateWorld(dt);
   updateCamera(dt);
   updateHUD(dt);
@@ -1591,4 +1618,4 @@ $('go').addEventListener('click', () => {
 $('again').addEventListener('click', () => location.reload());
 
 // 測試用：?debug 可以在 console 操作
-if (location.search.includes('debug')) window.DBG = { hand, fx, roadCards, useCard, M, her, takePhoto, toggleHand, S, P, H, shops, runShop, endGame, cam: v => { camYaw = v; } };
+if (location.search.includes('debug')) window.DBG = { F, hand, fx, roadCards, useCard, M, her, takePhoto, toggleHand, S, P, H, shops, runShop, endGame, cam: v => { camYaw = v; } };
