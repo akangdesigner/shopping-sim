@@ -508,7 +508,6 @@ function renderBags() {
     else { const j = k - 2; b.position.set((j % 2 ? 0.12 : -0.12), 0.05 + j * 0.34, 0.05); b.rotation.z = (j % 2 ? -0.15 : 0.15); }
     bagGroup.add(b);
   }
-  $('bags').textContent = `提袋 ${S.bags}`;
 }
 
 // 她
@@ -553,7 +552,7 @@ function toast(text, cls = '') {
   const d = document.createElement('div'); d.className = 'toast ' + cls; d.textContent = text;
   $('toasts').appendChild(d); while ($('toasts').children.length > 2) $('toasts').firstChild.remove(); setTimeout(() => d.remove(), 1800);
 }
-function setTask(t) { $('task').textContent = t; }
+function setTask(t) { $('task').textContent = t; $('task').classList.toggle('hide', t === '跟著她'); }
 function changeMood(d, why) {
   if (d < 0 && fx.shield) { fx.shield = false; toast(`${why ? why + '：' : ''}免死金牌擋掉了`, 'good'); return; }
   S.mood = clamp(S.mood + d, 0, 100);
@@ -610,18 +609,15 @@ const keys = {};
 addEventListener('keydown', e => {
   keys[e.code] = true;
   if (!e.repeat && S.started && !S.over) {
-    if (e.code === 'Digit1') toggleHand();
-    if (e.code === 'Digit3') takePhoto();
-    if (e.code === 'Digit5') drinkIt();
-    if (/^Digit[678]$/.test(e.code)) useCard(+e.code[5] - 6);
+    if (/^Digit[123]$/.test(e.code)) useCard(+e.code[5] - 1);
   }
-  if ((e.code === 'KeyF' || e.code === 'Space') && !e.repeat) { e.preventDefault(); doAction(); }
+  if (e.code === 'Space') e.preventDefault();
+  if (e.code === 'KeyF' && !e.repeat) doAction();
 });
-addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyF') M.held.phone = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 const look = { id: null, x: 0, hold: 0 }; // 轉視角：滑鼠拖曳／手機右半邊滑動
 const joy = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
-let runHeld = false;
 renderer.domElement.addEventListener('pointerdown', e => {
   if (!S.started) return;
   if (e.pointerType === 'mouse' || e.clientX > innerWidth / 2) {
@@ -638,26 +634,19 @@ addEventListener('pointermove', e => {
   if (e.pointerId !== joy.id) return;
   let dx = e.clientX - joy.ox, dy = e.clientY - joy.oy;
   const d = Math.hypot(dx, dy), m = 50;
+  joy.far = d > 80; $('joy').classList.toggle('far', joy.far);
   if (d > m) { dx = dx / d * m; dy = dy / d * m; }
   joy.x = dx / m; joy.y = dy / m;
   $('knob').style.transform = `translate(${dx}px,${dy}px)`;
 });
-const endJoy = e => { if (e.pointerId === look.id) look.id = null; if (e.pointerId === joy.id) { joy.id = null; joy.x = joy.y = 0; $('joy').style.display = 'none'; } };
+const endJoy = e => { if (e.pointerId === look.id) look.id = null; if (e.pointerId === joy.id) { joy.id = null; joy.x = joy.y = 0; joy.far = false; $('joy').classList.remove('far'); $('joy').style.display = 'none'; } };
 addEventListener('pointerup', endJoy); addEventListener('pointercancel', endJoy);
-$('run').addEventListener('pointerdown', e => { e.stopPropagation(); runHeld = true; $('run').classList.add('on'); });
-const runOff = () => { runHeld = false; $('run').classList.remove('on'); };
-$('run').addEventListener('pointerup', runOff); $('run').addEventListener('pointerleave', runOff);
 $('act').addEventListener('pointerdown', e => { e.stopPropagation(); doAction(); });
 
 // ================= 隨時能用的動作 =================
 const M = { hand: false, handT: 0, handCD: 0, smile: false, smileT: 0, cramp: 0, phone: false, photoCD: 0, drink: false, held: {} };
-for (const [id, k] of [['bSmile', 'smile'], ['bPhone', 'phone']]) { // 按住型
-  $(id).addEventListener('pointerdown', e => { e.stopPropagation(); M.held[k] = true; });
-  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $(id).addEventListener(ev, () => { M.held[k] = false; });
-}
-$('bHand').addEventListener('pointerdown', () => toggleHand());
-$('bPhoto').addEventListener('pointerdown', () => takePhoto());
-$('bDrink').addEventListener('pointerdown', () => drinkIt());
+for (const ev of ['pointerdown', 'pointerup', 'pointerleave', 'pointercancel']) $('smile').addEventListener(ev, e => { e.stopPropagation(); M.held.smile = ev === 'pointerdown'; });
+for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('act').addEventListener(ev, () => { M.held.phone = false; });
 
 function dropHand(line) { if (!M.hand) return; M.hand = false; M.handCD = 8; if (line) say(line); }
 function toggleHand() {
@@ -703,13 +692,13 @@ function updateMoves(dt) {
   M.handCD -= dt; M.photoCD -= dt; M.cramp -= dt;
   const free = !P.sitting && !P.collapsed;
   // 假笑：撐太久會抽筋
-  const wantSmile = (keys.Digit2 || M.held.smile) && !P.collapsed;
+  const wantSmile = (keys.Space || M.held.smile) && !P.collapsed;
   M.smile = !!wantSmile && M.cramp <= 0;
   M.smileT = M.smile ? M.smileT + dt : Math.max(0, M.smileT - dt * 2);
   if (M.smile) S.stamina = Math.max(0, S.stamina - 1.2 * dt);
   if (M.smileT > 6) { M.smileT = 0; M.cramp = 4; toast('臉抽筋了', 'bad'); }
   // 偷滑手機：站著也能回體力，但會變慢
-  M.phone = !!(keys.Digit4 || M.held.phone) && free && !M.hand && !M.smile;
+  M.phone = !!M.held.phone && free && !M.hand && !M.smile;
   if (M.phone) S.stamina = Math.min(100, S.stamina + 3.5 * dt);
   // 牽手：她帶著你走
   if (M.hand) {
@@ -718,9 +707,8 @@ function updateMoves(dt) {
     else if (S.bags > 2) dropHand('你袋子一直打到我');
     else if (M.handT > 14) dropHand('你手好多汗');
   }
-  $('bHand').classList.toggle('on', M.hand); $('bSmile').classList.toggle('on', M.smile); $('bPhone').classList.toggle('on', M.phone);
-  $('bDrink').classList.toggle('hide', !M.drink);
-  $('bPhoto').classList.toggle('call', !!H.photo);
+  $('smile').classList.toggle('on', M.smile); $('smile').classList.toggle('call', !!H.look);
+  $('act').classList.toggle('on', M.phone); $('act').classList.toggle('call', !!H.photo);
   document.body.classList.toggle('asking', !!asking);
   $('face').textContent = P.collapsed ? '😵' : M.cramp > 0 ? '🥴' : M.smile ? '😁' : P.sitting || M.phone ? '😌' : S.stamina < 25 ? '😩' : S.stamina < 60 ? '😑' : '🙂';
 }
@@ -776,16 +764,37 @@ function updateCards(dt) {
 function drawHand() {
   $('cards').innerHTML = '';
   hand.forEach((k, i) => {
-    const b = document.createElement('button'); b.style.background = CARDS[k].color;
-    b.innerHTML = `<i>${CARDS[k].icon}</i>${CARDS[k].name}<small>${i + 6}</small>`;
-    b.addEventListener('pointerdown', e => { e.stopPropagation(); useCard(i); });
-    $('cards').appendChild(b);
+    const el = document.createElement('div'); el.className = 'card'; el.style.setProperty('--c', CARDS[k].color);
+    el.style.setProperty('--r', `${(i - (hand.length - 1) / 2) * 7}deg`);
+    el.innerHTML = `<i>${CARDS[k].icon}</i><b>${CARDS[k].name}</b>`;
+    let y0 = null, dy = 0;
+    el.addEventListener('pointerdown', e => {
+      e.stopPropagation(); y0 = e.clientY; dy = 0; try { el.setPointerCapture(e.pointerId); } catch {}
+      el.classList.add('drag'); $('tip').textContent = `${CARDS[k].tip}（往上滑打出）`; $('tip').classList.add('show');
+    });
+    el.addEventListener('pointermove', e => {
+      if (y0 === null) return;
+      dy = Math.min(0, e.clientY - y0); el.style.setProperty('--y', dy + 'px'); el.classList.toggle('ready', dy < -60);
+    });
+    const end = ok => {
+      if (y0 === null) return;
+      y0 = null; $('tip').classList.remove('show'); el.classList.remove('drag', 'ready');
+      if (ok && dy < -60) useCard(hand.indexOf(k) === i ? i : hand.findIndex((h, j) => h === k && j >= 0));
+      else el.style.setProperty('--y', '0px');
+    };
+    el.addEventListener('pointerup', () => end(true)); el.addEventListener('pointercancel', () => end(false));
+    $('cards').appendChild(el);
   });
 }
 function useCard(i) {
   const k = hand[i];
   if (!k || !S.started || S.over) return;
   if (k === 'shield' && fx.shield) return toast('已經有一張金牌了');
+  const old = $('cards').children[i]; // 打出去的卡飛到畫面中間
+  if (old) {
+    const r = old.getBoundingClientRect(), fly = old.cloneNode(true); fly.className = 'card fly';
+    fly.style.left = r.left + r.width / 2 - 38 + 'px'; fly.style.top = r.top + 'px'; document.body.appendChild(fly); setTimeout(() => fly.remove(), 600);
+  }
   hand.splice(i, 1); drawHand();
   toast(`${CARDS[k].name}：${CARDS[k].tip}`, 'good');
   if (k === 'energy') S.stamina = Math.min(100, S.stamina + 40);
@@ -812,18 +821,26 @@ function nearestLip() {
 }
 function findAction() {
   if (P.collapsed) return [null];
+  if (H.photo && !P.sitting) return ['photo', null, '拍照'];
   if (findTask && !P.sitting) { const it = nearestLip(); if (it) return ['takeLip', it, `拿 #${it.num}`]; }
   if (P.sitting) return ['stand', null, '站起來'];
   for (const d of dropped) if (d.pos.distanceTo(P.pos) < 1.6) return ['pickup', d, '撿袋子'];
   if (M.drink && her.g.visible && distToHer() < 2) return ['give', null, '飲料給她'];
   if (!M.drink) for (const sh of shops) if (sh.kind === 'drink' && !(sh.sold > S.t) && Math.hypot(P.pos.x - sh.side * (CORR_HALF + 7.5), P.pos.z - sh.zc) < 2) return ['buy', sh, '買飲料'];
   for (const b of benches) if (b.pos.distanceTo(P.pos) < 1.8) return ['sit', b, '坐下'];
-  return [null];
+  if (M.hand) return ['hand', null, '放手'];
+  if (M.drink) return ['drink', null, '喝掉'];
+  if (her.g.visible && ['walk', 'window', 'path'].includes(H.state) && M.handCD <= 0 && S.bags <= 2 && distToHer() < 1.9) return ['hand', null, '牽手'];
+  return ['phone', null, '滑手機'];
 }
 function doAction() {
   if (!S.started || S.over) return;
   if (actionKind === 'takeLip') { const f = findTask; findTask = null; f.resolve(actionTarget); return; }
-  if (actionKind === 'buy') { M.drink = true; actionTarget.sold = S.t + 40; toast('買了一杯：給她，或按 5 自己喝', 'good'); return; }
+  if (actionKind === 'photo') return takePhoto();
+  if (actionKind === 'hand') return toggleHand();
+  if (actionKind === 'drink') return drinkIt();
+  if (actionKind === 'phone') { M.held.phone = true; return; }
+  if (actionKind === 'buy') { M.drink = true; actionTarget.sold = S.t + 40; toast('買了一杯，拿去給她', 'good'); return; }
   if (actionKind === 'give') { M.drink = false; changeMood(12, '給她飲料'); say(pick(['你怎麼知道我想喝', '全糖喔？……算了'])); S.lastLine = '半糖少冰'; return; }
   if (actionKind === 'sit') { M.hand = false; P.sitting = actionTarget; P.pos.copy(actionTarget.pos); P.yaw = actionTarget.yaw; toast('坐下滑手機…'); }
   else if (actionKind === 'stand') { P.sitting = null; const f = V(Math.sin(P.yaw), 0, Math.cos(P.yaw)); P.pos.addScaledVector(f, 0.9); }
@@ -846,7 +863,7 @@ function updatePlayer(dt) {
   if (keys.KeyD || keys.ArrowRight) ix += 1;
   ix += joy.x; iy -= joy.y;
   const mag = Math.min(1, Math.hypot(ix, iy));
-  const sprint = (keys.ShiftLeft || keys.ShiftRight || runHeld) && S.stamina > 5;
+  const sprint = (keys.ShiftLeft || keys.ShiftRight || joy.far) && S.stamina > 5;
   let moving = false;
 
   if (M.hand && mag > 0.6 && M.handT > 0.6) dropHand('走那麼快幹嘛');
@@ -1049,7 +1066,7 @@ function decideAtDoor(i) {
   if (cands.length && Math.random() < chance) { H.sinceEnter = 0; runShop(pick(cands)); return; }
   if (Math.random() < 0.55) {
     H.state = 'window'; H.timer = 9; H.photo = true; H.windowYaw = faceToward(P.pos);
-    say('幫我拍一張', 3); setTask('按「拍照」，離她 2～5 步'); return;
+    say('幫我拍一張', 3); setTask('幫她拍照，離她 2～5 步'); return;
   }
   if (Math.random() < 0.6) {
     const s = pick([-1, 1]);
@@ -1417,8 +1434,6 @@ function updateHUD(dt) {
   $('mood').style.width = anger + '%';
   $('mood').classList.toggle('hot', anger >= 70);
   $('clock').textContent = clockText();
-  const sh = shopContaining(P.pos);
-  $('place').textContent = sh ? sh.name : '2F 走廊';
   [actionKind, actionTarget] = findAction();
   if (findTask) {
     const nl = actionKind === 'takeLip' ? actionTarget : null;
