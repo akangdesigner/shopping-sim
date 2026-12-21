@@ -418,14 +418,24 @@ for (const side of [-1, 1]) LAYOUT[side].forEach((k, i) => buildShop(side, i, k)
 // 走廊上的椅子（兩間店中間）
 for (let i = 0; i < SHOP_N - 1; i++) { const x = i % 2 ? 4.9 : -4.9; makeBench(x, doorZ(i) - SHOP_LEN / 2, x > 0 ? -Math.PI / 2 : Math.PI / 2); }
 
-function setLip(it, num, color) {
-  it.num = num;
-  if (it.card.material.map) it.card.material.map.dispose();
-  it.card.material.map = textTexture('#' + num, '#ffffff', '#222', 256, 140); it.card.material.needsUpdate = true;
-  if (color) it.mesh.material = mat(color);
+// 色名、顏色、她不耐煩時的補充說明
+const SHADES = {
+  藍: [['水鑽藍', '#86dcf0', '很淺，會亮的那種藍'], ['霧霾藍', '#8ba3b5', '灰灰的那種藍'], ['牛仔褲藍', '#47689a', '就你那件褲子的顏色'], ['午夜藍', '#1b2550', '看起來像黑的那支'], ['藍莓優格', '#aaa9dc', '有點紫，奶奶的'], ['游泳池藍', '#1fa9cc', '很藍很亮']],
+  紅: [['姨媽紅', '#6f0f1d', '很深很深的紅'], ['番茄炒蛋', '#e5502f', '偏橘的紅'], ['辣椒醬', '#b3230f', '有點髒的橘紅'], ['紅包紅', '#dd1020', '最正的那個紅'], ['櫻桃紅', '#a50f3a', '帶一點紫的紅'], ['乾燥玫瑰', '#a8595f', '灰灰粉粉的紅']],
+  粉: [['草莓牛奶', '#f9c2cd', '最淺的粉'], ['泡泡糖', '#fb79b4', '很螢光的粉'], ['蜜桃烏龍', '#f4a488', '偏橘的粉'], ['火鶴粉', '#f45d78', '快要變紅的粉'], ['髒髒粉', '#c49a9c', '灰灰的粉'], ['OK 繃', '#dcaa8e', '跟皮膚很像的']],
+  棕: [['奶茶三分糖', '#d3b08c', '淺淺的奶茶色'], ['焦糖布丁', '#b9702a', '偏橘的棕'], ['黑糖珍珠', '#3a1f17', '最黑的那支'], ['烤吐司', '#dba157', '黃黃的棕'], ['紙箱色', '#a5805a', '就是紙箱啊'], ['滷蛋棕', '#6e4022', '滷很久的那種棕']],
+  紫: [['芋泥', '#aa90bb', '灰灰的紫'], ['茄子', '#3b1c47', '很深的紫'], ['瘀青紫', '#66588f', '你撞到桌腳那個顏色'], ['葡萄果凍', '#8038aa', '最鮮豔的紫'], ['薰衣草', '#bfaae6', '很淺的紫'], ['紫米', '#563a4c', '有點咖啡的紫']],
+};
+function setLip(it, shade) {
+  it.shade = shade; it.mesh.material = mat(shade[1], 0.35);
+  it.card.material.color.set(shade[1]); // 前面的色卡就是真正的顏色
 }
-const LIP_REDS = ['#b8233f', '#bb2541', '#b52a40', '#c0263f', '#b3203b', '#bd2c45', '#b92640', '#c12a44'];
-for (const sh of shops) if (sh.lipItems) sh.lipItems.forEach(it => setLip(it, 400 + Math.floor(rand(1, 60)), pick(LIP_REDS)));
+function fillLips(items) { // 兩個色系混在一起，回傳 12 個顏色
+  const fam = Object.keys(SHADES).sort(() => Math.random() - 0.5).slice(0, 2);
+  const list = [...SHADES[fam[0]], ...SHADES[fam[1]]].sort(() => Math.random() - 0.5);
+  items.forEach((it, k) => setLip(it, list[k])); return list;
+}
+for (const sh of shops) if (sh.lipItems) fillLips(sh.lipItems);
 
 const shopAt = (side, i) => shops.find(s => s.side === side && s.i === i);
 function shopContaining(p) {
@@ -483,6 +493,7 @@ function makePerson(o) {
 }
 function animWalk(p, speed, dt) {
   p.phase += speed * dt * 3.2;
+  speed = Math.abs(speed);
   const a = Math.min(1, speed / 2) * 0.6;
   p.legs[0].rotation.x = Math.sin(p.phase) * a;
   p.legs[1].rotation.x = -Math.sin(p.phase) * a;
@@ -492,7 +503,7 @@ function animWalk(p, speed, dt) {
 
 // 玩家
 const me = makePerson({ shirt: '#5b7fb5', pants: '#3a3f55', skin: '#f2c7a0', hair: '#222' });
-const P = { pos: V(0, 0, 0), yaw: Math.PI, speed: 0, sitting: null, sway: 0, swayV: 0, lastYaw: Math.PI, collapsed: false };
+const P = { pos: V(0, 0, 0), yaw: Math.PI, speed: 0, sitting: null, sway: 0, swayV: 0, moveYaw: Math.PI, vx: 0, vz: 0, back: false, lastYaw: Math.PI, collapsed: false };
 const bagGroup = new THREE.Group(); bagGroup.position.set(0, 0.95, 0.38); me.root.add(bagGroup);
 const phone = box(0.12, 0.2, 0.03, '#222', 0, -0.62, 0.12, me.arms[1]); phone.visible = false;
 const BAG_COLORS = ['#e9dfcf', '#c98a94', '#f7f4ee', '#8fa9b8', '#b5533c', '#c9a063', '#5d6b57', '#3b3a40'];
@@ -628,7 +639,7 @@ renderer.domElement.addEventListener('pointerdown', e => {
     return;
   }
   if (joy.id !== null) return;
-  joy.id = e.pointerId; joy.ox = e.clientX; joy.oy = e.clientY; joy.x = joy.y = 0;
+  joy.used = true; joy.id = e.pointerId; joy.ox = e.clientX; joy.oy = e.clientY; joy.x = joy.y = 0;
   const j = $('joy'); j.style.display = 'block'; j.style.left = e.clientX + 'px'; j.style.top = e.clientY + 'px';
   $('knob').style.transform = '';
 });
@@ -825,7 +836,7 @@ function nearestLip() {
 function findAction() {
   if (P.collapsed) return [null];
   if (H.photo && !P.sitting) return ['photo', null, '拍照'];
-  if (findTask && !P.sitting) { const it = nearestLip(); if (it) return ['takeLip', it, `拿 #${it.num}`]; }
+  if (findTask && !P.sitting) { const it = nearestLip(); if (it) return ['takeLip', it, '拿這支']; }
   if (P.sitting) return ['stand', null, '站起來'];
   for (const d of dropped) if (d.pos.distanceTo(P.pos) < 1.6) return ['pickup', d, '撿袋子'];
   if (M.drink && her.g.visible && distToHer() < 2) return ['give', null, '飲料給她'];
@@ -886,20 +897,29 @@ function updatePlayer(dt) {
     const f = V(Math.sin(camYaw), 0, Math.cos(camYaw)), r = V(-Math.cos(camYaw), 0, Math.sin(camYaw));
     const mv = f.multiplyScalar(iy).add(r.multiplyScalar(ix));
     const target = Math.atan2(mv.x, mv.z);
-    const diff = wrap(target - P.yaw);
-    const turn = clamp(diff, -7 * dt, 7 * dt);
-    P.yaw = wrap(P.yaw + turn);
     const tired = S.stamina < 20 ? 0.7 : 1;
-    P.speed = (sprint ? 5.6 : 3.3) * mag * tired * (M.phone ? 0.45 : 1);
-    P.pos.x += Math.sin(P.yaw) * P.speed * dt;
-    P.pos.z += Math.cos(P.yaw) * P.speed * dt;
+    const back = iy < -0.4 && Math.abs(iy) > Math.abs(ix);
+    const steer = joy.id !== null && !back; // 手機搖桿：往哪推人就往哪轉，鏡頭跟上
+    P.speed = (sprint && !back ? 5.6 : 3.3) * mag * tired * (M.phone ? 0.45 : 1) * (back ? 0.65 : 1);
+    P.moveYaw = wrap(P.moveYaw + clamp(wrap(target - P.moveYaw), -7 * dt, 7 * dt)); // 給提袋晃動用
+    let dir = target;
+    if (steer) {
+      P.yaw = wrap(P.yaw + clamp(wrap(target - P.yaw), -7 * dt, 7 * dt)); dir = P.yaw;
+      if (look.hold <= 0) camYaw = wrap(camYaw + wrap(P.yaw - camYaw) * Math.min(1, dt * 2.2));
+    } else P.yaw = wrap(P.yaw + clamp(wrap(camYaw - P.yaw), -10 * dt, 10 * dt)); // 鍵盤：永遠面向鏡頭前方
+    const k = steer ? 1 : Math.min(1, dt * 14);
+    P.vx += (Math.sin(dir) * P.speed - P.vx) * k; P.vz += (Math.cos(dir) * P.speed - P.vz) * k;
+    P.pos.x += P.vx * dt; P.pos.z += P.vz * dt;
     collide(P.pos, 0.42);
-    moving = true;
-    if (look.hold <= 0 && Math.abs(wrap(P.yaw - camYaw)) < 2.3) camYaw = wrap(camYaw + wrap(P.yaw - camYaw) * Math.min(1, dt * 2.2));
-  } else P.speed = 0;
+    moving = true; P.back = back;
+  } else { // 站著：轉視角時人跟著轉
+    P.speed = 0; P.vx = P.vz = 0; P.moveYaw = camYaw;
+    if (joy.used && look.hold <= 0) camYaw = wrap(camYaw + wrap(P.yaw - camYaw) * Math.min(1, dt * 3));
+    else P.yaw = wrap(P.yaw + clamp(wrap(camYaw - P.yaw), -10 * dt, 10 * dt));
+  }
 
   // 提袋晃動
-  const angVel = wrap(P.yaw - P.lastYaw) / Math.max(dt, 1e-4); P.lastYaw = P.yaw;
+  const angVel = wrap(P.moveYaw - P.lastYaw) / Math.max(dt, 1e-4); P.lastYaw = P.moveYaw;
   const target = clamp(angVel * 0.05 * (1 + S.bags * 0.3) * (P.speed / 3.3), -1.6, 1.6) * (fx.cart > S.t ? 0 : 1);
   P.swayV += ((target - P.sway) * 30 - P.swayV * 6) * dt;
   P.sway += P.swayV * dt;
@@ -924,7 +944,7 @@ function updatePlayer(dt) {
     me.arms[0].rotation.x = -0.4; me.arms[1].rotation.x = -1.1; phone.visible = true; me.head.rotation.x = 0.35;
   } else {
     phone.visible = false; me.head.rotation.x = S.stamina < 25 ? 0.25 : 0;
-    animWalk(me, P.speed, dt);
+    animWalk(me, P.back ? -P.speed : P.speed, dt);
     const hold = cart.visible ? -0.8 : S.bags > 0 ? -0.55 : 0;
     me.arms[0].rotation.x = hold - (hold ? 0 : me.legs[0].rotation.x);
     me.arms[1].rotation.x = hold - (hold ? 0 : me.legs[1].rotation.x);
@@ -1129,10 +1149,10 @@ async function runShop(shop) {
 
 // ---------- 美妝：口紅 ----------
 const LIP_PAIRS = [
-  ['#b8233f', '#bb2541', '#405 微醺', '#406 小醺'],
-  ['#c4455a', '#c2475b', '#12 奶茶玫瑰', '#13 玫瑰奶茶'],
-  ['#a8323c', '#aa3540', '#88 楓葉', '#89 秋楓'],
-  ['#d0566a', '#cf596b', '#7 蜜桃', '#8 水蜜桃'],
+  ['#b8233f', '#bb2541', '微醺', '小醺'],
+  ['#c4455a', '#c2475b', '奶茶玫瑰', '玫瑰奶茶'],
+  ['#a8323c', '#aa3540', '楓葉', '秋楓'],
+  ['#d0566a', '#cf596b', '蜜桃', '水蜜桃'],
 ];
 async function beautyEvent(shop) {
   H.yawOverride = faceToward(shop.counter);
@@ -1181,31 +1201,25 @@ async function beautyEvent(shop) {
   await wait(0.6);
 }
 
+let lastShade = '';
 async function findLipTask(shop) {
   const items = shop.lipItems;
-  const t = 400 + Math.floor(rand(2, 58));
-  const tStr = String(t), rev = Number(tStr[0] === '4' ? tStr.split('').reverse().join('') : t + 100);
-  const pool = new Set([t]);
-  for (const n of [t - 1, t + 1, t + 10, t - 10, rev, Number(tStr[0] + tStr[2] + tStr[1])]) if (n >= 100 && n <= 999) pool.add(n);
-  while (pool.size < items.length) pool.add(400 + Math.floor(rand(1, 99)));
-  const nums = [...pool].slice(0, items.length).sort(() => Math.random() - 0.5);
-  items.forEach((it, k) => setLip(it, nums[k], pick(LIP_REDS)));
+  const [name, , hint] = pick(fillLips(items).filter(x => x[0] !== lastShade));
+  lastShade = name;
   H.yawOverride = faceToward(P.pos);
-  say(`幫我去試色區拿 #${t}`, 3.5);
-  setTask(`去「試色區」拿 #${t}`);
-  toast(`她要 #${t}，走到口紅前面按「拿」`);
-  let res;
+  say(`幫我拿「${name}」`, 3.5);
+  setTask(`去試色區拿「${name}」`);
   const p = new Promise(r => { findTask = { items, resolve: r }; });
   const token = findTask;
-  (async () => { await wait(11); if (findTask === token) say(`#${t} 啦，快點`, 2.5); })();
-  (async () => { await wait(22); if (findTask === token) { findTask = null; token.resolve(null); } })();
-  res = await p;
+  (async () => { await wait(10); if (findTask === token) say(`${hint}啊`, 3.5); })();
+  (async () => { await wait(24); if (findTask === token) { findTask = null; token.resolve(null); } })();
+  const res = await p;
   items.forEach(it => { it.mesh.position.y = 1.2; it.card.position.y = 1.2; it.card.scale.setScalar(1); });
   if (S.over) return;
-  if (!res) { changeMood(-12, '太慢了'); say('算了我自己拿'); S.stats.wrong++; S.lastLine = '我找不到'; }
-  else if (res.num === t) { changeMood(6, '拿對了'); say('對，就這支'); S.stats.right++; S.lastLine = `是 #${t} 吧`; }
-  else { changeMood(-10, '拿錯了'); say(`這是 #${res.num} 啦`, 2.5); S.stats.wrong++; S.stats.lipWrong++; S.lastLine = `是 #${res.num} 吧`; }
-  await wait(1.6);
+  if (!res) { changeMood(-12, '太慢了'); say('算了我自己拿'); S.stats.wrong++; S.lastLine = '不是都一樣嗎'; }
+  else if (res.shade[0] === name) { changeMood(8, '拿對了'); say('你居然知道', 2.5); S.stats.right++; S.lastLine = `這支是${name}`; }
+  else { changeMood(-10, '拿錯了'); say(`這是「${res.shade[0]}」，哪裡像${name}？`, 3); S.stats.wrong++; S.stats.lipWrong++; S.lastLine = `這不就是${name}嗎`; await wait(1); }
+  await wait(1.8);
 }
 
 // ---------- 服飾：接衣服 ----------
