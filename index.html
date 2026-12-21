@@ -9,7 +9,7 @@
 </head>
 <body>
 <div id="hud">
-  <div class="row top"><span id="place">2F 走廊</span><span id="clock">14:00</span></div>
+  <div class="row top"><span><span id="face">🙂</span> <span id="place">2F 走廊</span></span><span id="clock">14:00</span></div>
   <div class="row"><span class="lb">體力</span><i class="bar"><b id="stam"></b></i></div>
   <div class="row"><span class="lb">心情</span><i class="bar"><b id="mood"></b></i></div>
   <div class="row small"><span id="bags">提袋 0</span><span id="task">跟著她</span></div>
@@ -19,6 +19,15 @@
 <div id="bubble"></div>
 
 <div id="joy"><div id="knob"></div></div>
+<div id="flash"></div>
+<div id="photo"><canvas width="240" height="300"></canvas><p></p></div>
+<div id="moves">
+  <button id="bDrink" class="hide">喝掉<small>5</small></button>
+  <button id="bHand">牽手<small>1</small></button>
+  <button id="bSmile">假笑<small>2 按住</small></button>
+  <button id="bPhoto">拍照<small>3</small></button>
+  <button id="bPhone">滑手機<small>4 按住</small></button>
+</div>
 <div id="btns">
   <button id="act" class="hide">坐下</button>
   <button id="run">衝</button>
@@ -39,10 +48,11 @@
       <li>她進哪間店，你就要跟進去</li>
       <li>袋子越拿越多，轉太快會掉</li>
       <li>累了可以找椅子坐，別被她看到</li>
+      <li>她要回頭了，快假笑</li>
       <li>她問什麼，想清楚再回</li>
     </ul>
     <button id="go">開始陪逛</button>
-    <p class="keys">電腦：WASD 移動・Shift 衝・E 動作<br>手機：左邊拖曳移動・右下按鈕</p>
+    <p class="keys">電腦：WASD 移動・Q／E 或拖曳滑鼠轉視角・Shift 衝・F 坐下／撿東西／買飲料<br>1 牽手・2 假笑・3 拍照・4 滑手機<br>手機：左半邊拖曳移動・右半邊滑動轉視角</p>
   </div>
 </div>
 

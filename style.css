@@ -55,3 +55,20 @@ canvas{display:block}
 .endBtns{display:flex;gap:10px}
 .endBtns a,.endBtns button{padding:12px 22px;font-size:17px;font-weight:900;border:3px solid #222;border-radius:12px;background:#fff;color:#222;text-decoration:none;font-family:inherit}
 .endBtns button{background:#ff7aa2;color:#fff}
+
+#moves{position:fixed;right:calc(108px + env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));display:grid;grid-template-columns:62px 62px;gap:8px;z-index:10}
+#moves button{height:54px;border:2px solid #222;border-radius:14px;background:rgba(255,255,255,.92);font:800 14px/1.25 "PingFang TC","Noto Sans TC",sans-serif;color:#222;padding:0}
+#moves small{display:block;font-size:10px;font-weight:600;color:#777}
+#moves .on{background:#ff7aa2;color:#fff}#moves .on small{color:#fff}
+#moves .call{background:#ffd23f;animation:call .5s infinite alternate}
+#bDrink{grid-column:1/3;background:#d8f0c8!important}
+@keyframes call{to{transform:scale(1.1)}}
+@media (pointer:coarse){#moves small{display:none}#start .keys{font-size:11px}}
+@media (max-width:700px){#ask{bottom:calc(94px + env(safe-area-inset-bottom))}.asking #moves,.asking #act{display:none}}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:13}
+#flash.on{animation:flash .35s}
+@keyframes flash{0%{opacity:.95}100%{opacity:0}}
+#photo{position:fixed;left:14px;top:calc(130px + env(safe-area-inset-top));background:#fff;padding:7px 7px 5px;box-shadow:0 6px 20px rgba(0,0,0,.35);transform:rotate(-4deg);opacity:0;pointer-events:none;z-index:9}
+#photo canvas{width:110px;height:138px}#photo p{text-align:center;font-weight:800;font-size:13px;margin-top:3px;color:#333}
+#photo.on{animation:pol 3.2s}
+@keyframes pol{0%{opacity:0;transform:rotate(6deg) scale(1.3)}8%{opacity:1;transform:rotate(-4deg)}85%{opacity:1;transform:rotate(-4deg)}100%{opacity:0;transform:rotate(-4deg)}}
