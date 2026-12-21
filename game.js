@@ -178,7 +178,7 @@ const poster = (hue, line) => canvasTex(512, 720, (g, w, h) => { // 燈箱海報
   g.fillStyle = gr; g.fillRect(0, 0, w, h);
   g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.arc(w * 0.62, h * 0.42, 170, 0, 7); g.fill();
   g.fillStyle = '#fff'; g.font = '800 64px "PingFang TC",sans-serif'; g.fillText(line, 40, h - 90);
-  g.font = '500 30px "PingFang TC",sans-serif'; g.fillText('全館滿 3000 送 300', 40, h - 40);
+  g.font = '500 30px "PingFang TC",sans-serif'; g.fillText('滿 3000 送 3 塊（限用一次）', 40, h - 40);
 });
 
 // ================= 走廊 =================
@@ -217,15 +217,16 @@ const ceilMat = new THREE.MeshStandardMaterial({ color: '#f4eee4', roughness: 0.
 }
 
 const SHOP_INFO = {
-  beauty: { name: '美妝', glow: '#ff8fb0', wall: '#f3e3e2', floor: 'tile' },
-  shoes: { name: '鞋店', glow: '#ffc987', wall: '#e8ddcd', floor: 'wood' },
-  clothes: { name: '服飾', glow: '#a9cfff', wall: '#ebe8e2', floor: 'wood' },
-  drink: { name: '手搖飲', glow: '#a8e59b', wall: '#dfe6d8', floor: 'tile' },
-  tech: { name: '3C', glow: '#b9c4ff', wall: '#e6e7ea', floor: 'tile' },
-  book: { name: '書店', glow: '#ffd9a0', wall: '#e4d6c3', floor: 'wood' },
-  glass: { name: '眼鏡', glow: '#ffffff', wall: '#ececec', floor: 'tile' },
-  bed: { name: '寢具', glow: '#dcc2ff', wall: '#ebe4ee', floor: 'wood' },
+  beauty: { names: ['屈原氏', '雅寶', '康是沒', '絲芙蘿蔔'], glow: '#ff8fb0', wall: '#f3e3e2', floor: 'tile' },
+  shoes: { names: ['阿迪不達', '耐操', '新百不倫', '勃肯雞'], glow: '#ffc987', wall: '#e8ddcd', floor: 'wood' },
+  clothes: { names: ['優衣褲', '無印涼品', '古遲', '薩拉拉'], glow: '#a9cfff', wall: '#ebe8e2', floor: 'wood' },
+  drink: { names: ['五十難', '可不渴'], glow: '#a8e59b', wall: '#dfe6d8', floor: 'tile' },
+  tech: { names: ['燦昆蟲', '水果手機行'], glow: '#b9c4ff', wall: '#e6e7ea', floor: 'tile' },
+  book: { names: ['誠實品', '金石糖'], glow: '#ffd9a0', wall: '#e4d6c3', floor: 'wood' },
+  glass: { names: ['寶島眼淚', '小林看不見'], glow: '#ffffff', wall: '#ececec', floor: 'tile' },
+  bed: { names: ['宜家家居然', '席夢失'], glow: '#dcc2ff', wall: '#ebe4ee', floor: 'wood' },
 };
+const LIP_BRANDS = ['香奶奶', '雅詩蘭呆', '媚比您', '迪奧特曼'];
 const LAYOUT = {
   '-1': ['beauty', 'drink', 'shoes', 'book', 'clothes', 'tech', 'beauty', 'bed', 'shoes', 'glass', 'clothes'],
   '1': ['clothes', 'glass', 'beauty', 'shoes', 'drink', 'clothes', 'book', 'shoes', 'tech', 'beauty', 'bed'],
@@ -289,6 +290,8 @@ function makeBench(x, z, yaw) { // 椅子面向 yaw
 
 function buildShop(side, i, kind) {
   const s = side, zc = doorZ(i), info = SHOP_INFO[kind];
+  info.used = (info.used ?? -1) + 1;
+  const shopName = info.names[info.used % info.names.length];
   const group = new THREE.Group(); scene.add(group); curParent = group;
   const fx = s * CORR_HALF, bx = s * (CORR_HALF + SHOP_DEPTH), mx = (fx + bx) / 2;
   const z1 = zc - SHOP_LEN / 2, z2 = zc + SHOP_LEN / 2;
@@ -307,7 +310,7 @@ function buildShop(side, i, kind) {
   }
   // 上方招牌
   box(0.4, 1.12, SHOP_LEN, mat('#1d1b1e', 0.5), fx, 3.46, zc);
-  const sign = mesh(new THREE.PlaneGeometry(6, 0.94), new THREE.MeshBasicMaterial({ map: signTex(info.name, info.glow) }), fx - s * 0.21, 3.46, zc, curParent, false);
+  const sign = mesh(new THREE.PlaneGeometry(6, 0.94), new THREE.MeshBasicMaterial({ map: signTex(shopName, info.glow) }), fx - s * 0.21, 3.46, zc, curParent, false);
   sign.rotation.y = -s * Math.PI / 2;
   mesh(new THREE.BoxGeometry(0.05, 0.04, SHOP_LEN), glow(info.glow, 1.3), fx - s * 0.2, 2.92, zc, curParent, false);
   // 後牆、側牆
@@ -317,7 +320,7 @@ function buildShop(side, i, kind) {
   solid(SHOP_DEPTH, WALL_H, 0.3, wm, mx, WALL_H / 2, z1);
   box(0.06, 0.14, SHOP_LEN, '#5a4a40', bx - s * 0.17, 0.07, zc);
 
-  const shop = { side: s, i, zc, kind, name: info.name, fx, bx, z1, z2, group };
+  const shop = { side: s, i, zc, kind, name: shopName, fx, bx, z1, z2, group };
   if (kind === 'beauty') {
     const cols = ['#b8233f', '#c4455a', '#e06b7d', '#a8323c', '#f19aa7', '#8d1d33'];
     solid(1.2, 0.98, 5, mat('#faf7f5', 0.3), ix(9.5), 0.49, zc);
@@ -337,7 +340,8 @@ function buildShop(side, i, kind) {
     const tz = zc + 8.6;
     solid(8.4, 0.98, 0.8, mat('#faf7f5', 0.3), ix(6), 0.49, tz);
     box(8.5, 0.05, 0.88, mat('#e9d8d3', 0.12), ix(6), 1.0, tz);
-    const sg = mesh(new THREE.PlaneGeometry(2.6, 0.62), new THREE.MeshBasicMaterial({ map: textTexture('試色區', '#f7dfe2', '#5b2a35', 512, 122) }), ix(6), 2.9, z2 - 0.18, curParent, false); sg.rotation.y = Math.PI;
+    const sg = mesh(new THREE.PlaneGeometry(3.6, 0.62), new THREE.MeshBasicMaterial({ map: textTexture(`${LIP_BRANDS[info.used]} 試色區`, '#f7dfe2', '#5b2a35', 700, 122) }), ix(6), 2.9, z2 - 0.18, curParent, false); sg.rotation.y = Math.PI;
+    shop.brand = LIP_BRANDS[info.used];
     shop.lipItems = [];
     for (let k = 0; k < 12; k++) {
       const x = ix(2.4 + k * 0.65);
@@ -414,7 +418,7 @@ function buildShop(side, i, kind) {
   shops.push(shop);
   curParent = scene;
 }
-for (const side of [-1, 1]) LAYOUT[side].forEach((k, i) => buildShop(side, i, k));
+for (let i = 0; i < SHOP_N; i++) for (const side of [-1, 1]) buildShop(side, i, LAYOUT[side][i]);
 // 走廊上的椅子（兩間店中間）
 for (let i = 0; i < SHOP_N - 1; i++) { const x = i % 2 ? 4.9 : -4.9; makeBench(x, doorZ(i) - SHOP_LEN / 2, x > 0 ? -Math.PI / 2 : Math.PI / 2); }
 
@@ -506,17 +510,20 @@ const me = makePerson({ shirt: '#5b7fb5', pants: '#3a3f55', skin: '#f2c7a0', hai
 const P = { pos: V(0, 0, 0), yaw: Math.PI, speed: 0, sitting: null, sway: 0, swayV: 0, moveYaw: Math.PI, vx: 0, vz: 0, back: false, lastYaw: Math.PI, collapsed: false };
 const bagGroup = new THREE.Group(); bagGroup.position.set(0, 0.95, 0.38); me.root.add(bagGroup);
 const phone = box(0.12, 0.2, 0.03, '#222', 0, -0.62, 0.12, me.arms[1]); phone.visible = false;
-const BAG_COLORS = ['#e9dfcf', '#c98a94', '#f7f4ee', '#8fa9b8', '#b5533c', '#c9a063', '#5d6b57', '#3b3a40'];
-function paperBag(color, g) { // 紙袋：袋身＋提繩＋店標
+const BAG_COLORS = ['#c23b30', '#3f7f78', '#d98a97', '#5f7fa0', '#e9dfcf', '#c9a063', '#5d6b57', '#3b3a40'];
+const BAG_LOGOS = ['優衣褲', '屈原氏', '阿迪不達', '雅寶', '無印涼品', '耐操', '古遲', '康是沒'];
+let logoMats = null;
+function paperBag(color, g, n = Math.floor(Math.random() * BAG_LOGOS.length)) {
+  logoMats = logoMats || BAG_LOGOS.map(t => new THREE.MeshBasicMaterial({ map: textTexture(t, '#2b2628', '#fff', 320, 100) })); // 紙袋：袋身＋提繩＋店標
   mesh(new THREE.BoxGeometry(0.32, 0.4, 0.14), mat(color, 0.6), 0, 0, 0, g);
   for (const z of [-0.05, 0.05]) mesh(new THREE.TorusGeometry(0.075, 0.007, 6, 16, Math.PI), mat('#3a2f2a'), 0, 0.2, z, g);
-  mesh(new THREE.BoxGeometry(0.14, 0.05, 0.145), mat('#2b2628', 0.5), 0, 0.02, 0, g);
+  for (const e of [-1, 1]) { const l = mesh(new THREE.PlaneGeometry(0.27, 0.085), logoMats[n % logoMats.length], 0, 0.03, e * 0.072, g, false); if (e < 0) l.rotation.y = Math.PI; }
 }
 function renderBags() {
   while (bagGroup.children.length) bagGroup.remove(bagGroup.children[0]);
   for (let k = 0; k < S.bags; k++) {
     const b = new THREE.Group();
-    paperBag(BAG_COLORS[k % BAG_COLORS.length], b);
+    paperBag(BAG_COLORS[k % BAG_COLORS.length], b, k);
     if (k < 2) b.position.set(k ? 0.27 : -0.27, -0.34, -0.06);
     else { const j = k - 2; b.position.set((j % 2 ? 0.12 : -0.12), 0.05 + j * 0.34, 0.05); b.rotation.z = (j % 2 ? -0.15 : 0.15); }
     bagGroup.add(b);
@@ -672,9 +679,10 @@ function toggleHand() {
   if (!her.g.visible || H.state === 'event' || distToHer() > 2.2) return toast('走到她旁邊再牽');
   M.hand = true; M.handT = 0; say(pick(['幹嘛啦', '手好冰', '今天很乖喔']));
 }
+const DRINKS = [['多多綠帽', '多多綠帽？你什麼意思'], ['波霸奶爸', '你在暗示什麼'], ['四季春睏', '你怎麼知道我想喝'], ['烏龍一場', '全糖喔？……算了'], ['珍珠奶嗲', '還是你最懂我']];
 function drinkIt() {
   if (!S.started || S.over || !M.drink) return;
-  M.drink = false; S.stamina = Math.min(100, S.stamina + 30); toast('自己喝掉了　體力 +30', 'good');
+  const dk = M.drink[0]; M.drink = false; S.stamina = Math.min(100, S.stamina + 30); toast(`喝掉「${dk}」　體力 +30`, 'good');
   if (her.g.visible && distToHer() < 7) { say('我的呢？'); changeMood(-6, '沒買她的'); S.lastLine = '妳要喝嗎，剩冰塊'; }
 }
 // 拍照：真的把當下畫面拍下來
@@ -729,7 +737,7 @@ function updateMoves(dt) {
 
 // ================= 路邊的幫手卡 =================
 const CARDS = {
-  energy: { icon: '⚡', name: '提神飲料', color: '#ffd23f', tip: '體力 +40' },
+  energy: { icon: '⚡', name: '蠻牛排', color: '#ffd23f', tip: '體力 +40' },
   coupon: { icon: '🎟️', name: '五折券', color: '#ff8fab', tip: '她看到打折，怒氣 -25' },
   call: { icon: '📞', name: '閨蜜來電', color: '#9fd8ff', tip: '她講電話 15 秒，不回頭也不問問題' },
   cart: { icon: '🛒', name: '購物推車', color: '#b8e6a0', tip: '25 秒袋子不重也不會掉' },
@@ -854,8 +862,8 @@ function doAction() {
   if (actionKind === 'hand') return toggleHand();
   if (actionKind === 'drink') return drinkIt();
   if (actionKind === 'phone') { M.held.phone = true; return; }
-  if (actionKind === 'buy') { M.drink = true; actionTarget.sold = S.t + 40; toast('買了一杯，拿去給她', 'good'); return; }
-  if (actionKind === 'give') { M.drink = false; changeMood(12, '給她飲料'); say(pick(['你怎麼知道我想喝', '全糖喔？……算了'])); S.lastLine = '半糖少冰'; return; }
+  if (actionKind === 'buy') { M.drink = pick(DRINKS); actionTarget.sold = S.t + 40; toast(`買了「${M.drink[0]}」，拿去給她`, 'good'); return; }
+  if (actionKind === 'give') { const [dk, line] = M.drink; M.drink = false; changeMood(12, `給她「${dk}」`); say(line, 2.8); S.lastLine = '半糖少冰'; return; }
   if (actionKind === 'sit') { M.hand = false; P.sitting = actionTarget; P.pos.copy(actionTarget.pos); P.yaw = actionTarget.yaw; toast('坐下滑手機…'); }
   else if (actionKind === 'stand') { P.sitting = null; const f = V(Math.sin(P.yaw), 0, Math.cos(P.yaw)); P.pos.addScaledVector(f, 0.9); }
   else if (actionKind === 'pickup') {
@@ -1149,10 +1157,10 @@ async function runShop(shop) {
 
 // ---------- 美妝：口紅 ----------
 const LIP_PAIRS = [
-  ['#b8233f', '#bb2541', '微醺', '小醺'],
-  ['#c4455a', '#c2475b', '奶茶玫瑰', '玫瑰奶茶'],
-  ['#a8323c', '#aa3540', '楓葉', '秋楓'],
-  ['#d0566a', '#cf596b', '蜜桃', '水蜜桃'],
+  ['#b8233f', '#bb2541', '香奶奶・微醺', '香奶奶・小醺'],
+  ['#c4455a', '#c2475b', '雅詩蘭呆・奶茶玫瑰', '蘭叩・玫瑰奶茶'],
+  ['#a8323c', '#aa3540', '迪奧特曼・變身紅', '迪奧特曼・怪獸紅'],
+  ['#d0566a', '#cf596b', '媚比您・蜜桃', '媚比他・水蜜桃'],
 ];
 async function beautyEvent(shop) {
   H.yawOverride = faceToward(shop.counter);
@@ -1207,7 +1215,7 @@ async function findLipTask(shop) {
   const [name, , hint] = pick(fillLips(items).filter(x => x[0] !== lastShade));
   lastShade = name;
   H.yawOverride = faceToward(P.pos);
-  say(`幫我拿「${name}」`, 3.5);
+  say(`幫我拿${shop.brand}的「${name}」`, 3.5);
   setTask(`去試色區拿「${name}」`);
   const p = new Promise(r => { findTask = { items, resolve: r }; });
   const token = findTask;
@@ -1365,7 +1373,7 @@ async function shoesEvent(shop) {
   const rounds = 3;
   for (let k = 0; k < rounds && !S.over; k++) {
     await wait(rand(5, 7.5));
-    say('這雙呢？', 3);
+    say(k ? '那這雙呢？' : `這雙${shop.name}呢？`, 3);
     setTask('過去看她的鞋');
     const near = () => distToHer() < 4.5 && !P.sitting;
     const opts = [
