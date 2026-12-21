@@ -226,6 +226,17 @@ const SHOP_INFO = {
   glass: { names: ['寶島眼淚', '小林看不見'], glow: '#ffffff', wall: '#ececec', floor: 'tile' },
   bed: { names: ['宜家家居然', '席夢失'], glow: '#dcc2ff', wall: '#ebe4ee', floor: 'wood' },
 };
+const LOGO_NAMES = ['屈原氏', '寶鴨', '康是沒', '絲芙蘿蔔', '阿迪不達', '耐操', '新百不倫', '勃肯雞', '優衣褲', '無印涼品', '古遲到', 'NEET', '五十難', '可不渴', '燦昆蟲', '水果手機行', '誠實品', '金石糖', '寶島眼淚', '小林看不見', '宜家家居然', '席夢失', '香奶奶', '雅詩蘭呆'];
+const logoCache = {};
+function logoMat(name) { // 招牌圖（logos/00.jpg～23.jpg），3:1
+  const i = LOGO_NAMES.indexOf(name); if (i < 0) return null;
+  if (!logoCache[name]) {
+    const t = new THREE.TextureLoader().load(`logos/${String(i).padStart(2, '0')}.jpg`);
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    logoCache[name] = new THREE.MeshBasicMaterial({ map: t, toneMapped: false });
+  }
+  return logoCache[name];
+}
 const LIP_BRANDS = ['香奶奶', '雅詩蘭呆', '媚比您', '迪奧特曼'];
 const LAYOUT = {
   '-1': ['beauty', 'drink', 'shoes', 'book', 'clothes', 'tech', 'beauty', 'bed', 'shoes', 'glass', 'clothes'],
@@ -310,7 +321,7 @@ function buildShop(side, i, kind) {
   }
   // 上方招牌
   box(0.4, 1.12, SHOP_LEN, mat('#1d1b1e', 0.5), fx, 3.46, zc);
-  const sign = mesh(new THREE.PlaneGeometry(6, 0.94), new THREE.MeshBasicMaterial({ map: signTex(shopName, info.glow) }), fx - s * 0.21, 3.46, zc, curParent, false);
+  const sign = mesh(new THREE.PlaneGeometry(3.3, 1.1), logoMat(shopName), fx - s * 0.21, 3.46, zc, curParent, false);
   sign.rotation.y = -s * Math.PI / 2;
   mesh(new THREE.BoxGeometry(0.05, 0.04, SHOP_LEN), glow(info.glow, 1.3), fx - s * 0.2, 2.92, zc, curParent, false);
   // 後牆、側牆
@@ -341,6 +352,7 @@ function buildShop(side, i, kind) {
     solid(8.4, 0.98, 0.8, mat('#faf7f5', 0.3), ix(6), 0.49, tz);
     box(8.5, 0.05, 0.88, mat('#e9d8d3', 0.12), ix(6), 1.0, tz);
     const sg = mesh(new THREE.PlaneGeometry(3.6, 0.62), new THREE.MeshBasicMaterial({ map: textTexture(`${LIP_BRANDS[info.used]} 試色區`, '#f7dfe2', '#5b2a35', 700, 122) }), ix(6), 2.9, z2 - 0.18, curParent, false); sg.rotation.y = Math.PI;
+    if (logoMat(LIP_BRANDS[info.used])) { const lg = mesh(new THREE.PlaneGeometry(2.4, 0.8), logoMat(LIP_BRANDS[info.used]), ix(9.4), 2.9, z2 - 0.18, curParent, false); lg.rotation.y = Math.PI; }
     shop.brand = LIP_BRANDS[info.used];
     shop.lipItems = [];
     for (let k = 0; k < 12; k++) {
@@ -514,10 +526,10 @@ const BAG_COLORS = ['#c23b30', '#3f7f78', '#d98a97', '#5f7fa0', '#e9dfcf', '#c9a
 const BAG_LOGOS = ['優衣褲', '屈原氏', '阿迪不達', '寶鴨', '無印涼品', '耐操', '古遲到', '康是沒'];
 let logoMats = null;
 function paperBag(color, g, n = Math.floor(Math.random() * BAG_LOGOS.length)) {
-  logoMats = logoMats || BAG_LOGOS.map(t => new THREE.MeshBasicMaterial({ map: textTexture(t, '#2b2628', '#fff', 320, 100) })); // 紙袋：袋身＋提繩＋店標
+  logoMats = logoMats || BAG_LOGOS.map(logoMat); // 紙袋：袋身＋提繩＋店標
   mesh(new THREE.BoxGeometry(0.32, 0.4, 0.14), mat(color, 0.6), 0, 0, 0, g);
   for (const z of [-0.05, 0.05]) mesh(new THREE.TorusGeometry(0.075, 0.007, 6, 16, Math.PI), mat('#3a2f2a'), 0, 0.2, z, g);
-  for (const e of [-1, 1]) { const l = mesh(new THREE.PlaneGeometry(0.27, 0.085), logoMats[n % logoMats.length], 0, 0.03, e * 0.072, g, false); if (e < 0) l.rotation.y = Math.PI; }
+  for (const e of [-1, 1]) { const l = mesh(new THREE.PlaneGeometry(0.27, 0.09), logoMats[n % logoMats.length], 0, 0.03, e * 0.072, g, false); if (e < 0) l.rotation.y = Math.PI; }
 }
 function renderBags() {
   while (bagGroup.children.length) bagGroup.remove(bagGroup.children[0]);
@@ -629,6 +641,7 @@ function updateAsk(dt) {
 const keys = {};
 addEventListener('keydown', e => {
   keys[e.code] = true;
+  if (B.on) { if (B.ask && /^Digit[123]$/.test(e.code)) B.ask.done(+e.code[5] - 1); if (e.code === 'Space') e.preventDefault(); return; }
   if (!e.repeat && S.started && !S.over) {
     if (/^Digit[123]$/.test(e.code)) useCard(+e.code[5] - 1);
   }
@@ -987,17 +1000,20 @@ const F = { v: 0.2, react: 0 };
 const angrySkin = new THREE.Color('#e0533f');
 const vein = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, toneMapped: false, map: canvasTex(128, 128, g => { g.font = '100px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('💢', 64, 70); }) }));
 vein.scale.set(0.24, 0.24, 1); vein.position.set(0.17, 0.2, 0.02); vein.visible = false; her.head.add(vein);
-function updateFace(dt) {
-  F.react *= Math.max(0, 1 - dt * 0.9);
-  const want = clamp((100 - S.mood) / 100 + F.react, 0, 1);
-  F.v += (want - F.v) * Math.min(1, dt * 7);
-  const v = F.v, f = her.face, mad = clamp((v - 0.35) / 0.5, 0, 1);
+function setFace(f, v) {
+  const mad = clamp((v - 0.35) / 0.5, 0, 1);
   f.mouth.scale.y = clamp((v - 0.42) * 2.4, -1, 1);                 // 笑 → 一直線 → 嘴角往下
   f.mouth.scale.x = 1.15 - mad * 0.3;
   f.mouth.position.y = -0.076 - f.mouth.scale.y * 0.018;
   f.brows.forEach(b => { b.rotation.z = b.userData.e * (-0.12 + mad * 0.68); b.position.y = 0.064 - mad * 0.016; b.scale.y = 1 + mad * 0.7; });
   f.eyes.forEach(e => { e.scale.y = 0.017 - mad * 0.006; });        // 瞇眼
   f.skin.color.copy(f.base).lerp(angrySkin, clamp((v - 0.55) / 0.45, 0, 1) * 0.6);
+}
+function updateFace(dt) {
+  F.react *= Math.max(0, 1 - dt * 0.9);
+  const want = clamp((100 - S.mood) / 100 + F.react, 0, 1);
+  F.v += (want - F.v) * Math.min(1, dt * 7);
+  const v = F.v; setFace(her.face, v);
   vein.visible = v > 0.68;
   if (vein.visible) vein.scale.setScalar(0.24 + Math.sin(performance.now() / 90) * 0.03);
   $('herFace').textContent = v < 0.25 ? '😊' : v < 0.45 ? '🙂' : v < 0.6 ? '😒' : v < 0.8 ? '😠' : '🤬';
@@ -1597,15 +1613,139 @@ function drawCard(kind) {
 }
 
 // ================= 主迴圈 =================
+// ================= 嘴砲攻防戰 =================
+// 每題三個回法：[文字, 等級(2 嘴到了／1 普通／0 踩雷), 她的反應]
+const FIGHT = [
+  ['你剛剛是不是在看別的女生', ['我在看出口', 2, '……出口在那邊'], ['哪有', 1, '你眼睛都轉過去了'], ['她先看我的', 0, '所以你有看']],
+  ['你為什麼都不講話', ['我在等你講完', 2, '……我講完了'], ['有啊', 1, '「有啊」也算講話喔'], ['講了你又生氣', 0, '我現在就在生氣']],
+  ['我沒有在生氣', ['那你笑一個', 2, '……哼'], ['好喔', 1, '好什麼好'], ['你明明就有', 0, '我說沒有就沒有']],
+  ['算了，當我沒說', ['我聽到了，你說', 2, '……也沒什麼啦'], ['說什麼', 1, '你根本沒在聽'], ['好', 0, '你還真的當我沒說']],
+  ['你自己想想你做錯什麼', ['全部', 2, '……知道就好'], ['走太慢？', 1, '不是這個'], ['給個提示', 0, '你當在猜謎喔']],
+  ['你跟前女友也這樣逛嗎', ['誰？', 2, '……很會喔'], ['忘記了', 1, '忘記就是有'], ['她逛比較快', 0, '那你去找她啊']],
+  ['你是不是覺得我很煩', ['煩的是停車費', 2, '……對欸幾點了'], ['不會啊', 1, '你停了一秒才講'], ['今天還好', 0, '今天？']],
+  ['別人男友都會主動提', ['我手上這是什麼', 2, '……好啦有提'], ['我有提啊', 1, '我說「主動」'], ['那你跟他逛', 0, '好啊，我現在打給他']],
+  ['你每次都這樣', ['每次都陪你啊', 2, '……這倒是真的'], ['哪樣', 1, '就是這樣'], ['你才每次', 0, '你再講一次']],
+  ['你在笑什麼', ['你生氣很好笑', 2, '……不要逗我'], ['我沒有笑', 1, '嘴角有上去'], ['想到一個迷因', 0, '我在跟你講話欸']],
+  ['我剛剛說了什麼', ['你說我最帥', 2, '……我才沒有'], ['買鞋的事', 1, '那是半小時前'], ['哪一句', 0, '每一句']],
+  ['你選我還是選手機', ['手機沒你貴', 2, '……你什麼意思啦'], ['你啊', 1, '那你手機給我看'], ['剩 3% 了等一下', 0, '等一下？']],
+  ['我變胖你怎麼不講', ['衣服縮水了', 2, '……我就說嘛'], ['沒有胖', 1, '你根本沒看'], ['我以為你知道', 0, '？？？']],
+  ['這件跟家裡那件一樣嗎', ['家裡那件比較舊', 2, '……對，該買新的'], ['不一樣', 1, '哪裡不一樣'], ['你有八件一樣的', 0, '你有在數？']],
+  ['你走路為什麼離那麼遠', ['後面風景比較好', 2, '……講什麼啦'], ['人很多', 1, '人哪裡多'], ['腳痠', 0, '我穿高跟鞋都沒喊']],
+  ['我媽說的果然沒錯', ['她說我很帥那次？', 2, '……她是說有禮貌'], ['她說什麼', 1, '你不會想知道'], ['你媽又來了', 0, '你說我媽怎樣']],
+];
+const B = { on: false, t: 0, waits: [], n: 0, you: 100, her: 100, max: 100, ask: null, v: 0.9, lunge: [0, 0], shake: 0, talk: 0, deck: [] };
+const bwait = sec => new Promise(r => B.waits.push({ t: B.t + sec, r }));
+const vs = new THREE.Scene(); vs.environment = scene.environment; vs.environmentIntensity = scene.environmentIntensity;
+vs.background = canvasTex(1024, 512, (g, w, h) => { // 斜切兩色＋放射線
+  g.fillStyle = '#2f5fa8'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#d8325c'; g.beginPath(); g.moveTo(w * 0.57, 0); g.lineTo(w, 0); g.lineTo(w, h); g.lineTo(w * 0.43, h); g.fill();
+  g.globalAlpha = 0.13; g.fillStyle = '#fff';
+  for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2; g.beginPath(); g.moveTo(w / 2, h / 2); g.lineTo(w / 2 + Math.cos(a) * w, h / 2 + Math.sin(a) * w); g.lineTo(w / 2 + Math.cos(a + 0.1) * w, h / 2 + Math.sin(a + 0.1) * w); g.fill(); }
+  g.globalAlpha = 1; g.strokeStyle = '#fff'; g.lineWidth = 9; g.beginPath(); g.moveTo(w * 0.57, -5); g.lineTo(w * 0.43, h + 5); g.stroke();
+});
+const vsCam = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+const vsMe = makePerson({ shirt: '#5b7fb5', pants: '#3a3f55', skin: '#f2c7a0', hair: '#222' });
+const vsHer = makePerson({ shirt: '#ff8fab', pants: '#fff1c9', skin: '#f6d0b0', hair: '#4a2a1c', female: true });
+vs.add(vsMe.g, vsHer.g, new THREE.HemisphereLight('#ffffff', '#c9b8b0', 1.1));
+{ const l = new THREE.DirectionalLight('#fff', 1.6); l.position.set(0, 4, 5); vs.add(l); }
+const vsVein = vein.clone(); vsVein.visible = true; vsHer.head.add(vsVein);
+
+function vsBars() {
+  $('vsYou').style.width = B.you + '%'; $('vsHer').style.width = B.her / B.max * 100 + '%';
+}
+function vsPop(text, side, cls) {
+  const d = document.createElement('div'); d.className = `vsPop ${side} ${cls}`; d.textContent = text;
+  $('vs').appendChild(d); setTimeout(() => d.remove(), 1100);
+}
+function vsHit(side, dmg, label) { // side：誰被打
+  if (side === 'her') { B.her = Math.max(0, B.her - dmg); B.lunge[0] = 1; } else { B.you = Math.max(0, B.you - dmg); B.lunge[1] = 1; }
+  B.shake = Math.min(1, dmg / 25); vsBars(); vsPop(`${label} -${dmg}`, side, side === 'her' ? 'good' : 'bad');
+}
+function vsAsk(opts) { // 2 秒內選一句，回傳 [選了哪個, 花了幾秒]
+  return new Promise(res => {
+    const w = $('vsOpts'); w.innerHTML = ''; const t0 = B.t;
+    const done = i => { if (!B.ask) return; B.ask = null; [...w.children].forEach((b, k) => b.classList.add(k === i ? 'picked' : 'gone')); res([i, B.t - t0]); };
+    opts.forEach((o, i) => {
+      const b = document.createElement('button'); b.innerHTML = `<i>${i + 1}</i>${o[0]}`;
+      b.onpointerdown = e => { e.stopPropagation(); done(i); }; w.appendChild(b);
+    });
+    B.ask = { t0, done };
+  });
+}
+async function startFight() {
+  B.on = true; B.t = 0; B.waits = []; B.n++; B.ask = null;
+  B.you = 100; B.max = B.her = 100 + (B.n - 1) * 25; B.v = 1;
+  for (const k in keys) keys[k] = false; M.held.phone = M.held.smile = false;
+  joy.id = look.id = null; joy.x = joy.y = 0; joy.far = false; $('joy').style.display = 'none';
+  document.body.classList.add('fighting'); $('vs').classList.remove('hide');
+  $('vsLine').className = ''; $('vsLine').textContent = ''; $('vsOpts').innerHTML = ''; $('vsBar').style.width = '0'; vsBars();
+  $('vsBig').textContent = 'VS'; $('vsBig').className = 'slam';
+  await bwait(1.3); $('vsBig').className = '';
+  while (B.you > 0 && B.her > 0) {
+    if (!B.deck.length) B.deck = [...FIGHT].sort(() => Math.random() - 0.5);
+    const [q, ...o] = B.deck.pop(), opts = o.sort(() => Math.random() - 0.5);
+    $('vsOpts').innerHTML = ''; $('vsBar').style.width = '100%';
+    $('vsLine').textContent = q; $('vsLine').className = 'her'; B.talk = 1.1; B.v = Math.max(B.v, 0.75);
+    await bwait(1.2); // 先聽她講完，再開始倒數
+    const [i, sec] = await vsAsk(opts);
+    if (i < 0) { S.lastLine = '……'; vsHit('you', 20, '沒回話'); $('vsLine').textContent = '你又不講話了'; B.talk = 0.8; await bwait(1.3); continue; }
+    const [text, lv, back] = opts[i]; S.lastLine = text;
+    $('vsLine').textContent = text; $('vsLine').className = 'you';
+    await bwait(0.45);
+    if (lv === 2) { const quick = sec < 1; vsHit('her', quick ? 36 : 26, quick ? '秒回' : '嘴到了'); B.v = 0.45; }
+    else if (lv === 1) { vsHit('her', 8, '普通'); }
+    else { vsHit('you', 28, '踩雷'); B.v = 1; }
+    await bwait(0.5);
+    $('vsLine').textContent = back; $('vsLine').className = 'her'; B.talk = 0.8;
+    if (lv === 1) vsHit('you', 8, '被回嗆');
+    await bwait(1.2);
+  }
+  const won = B.her <= 0; $('vsOpts').innerHTML = ''; $('vsBar').style.width = '0';
+  $('vsBig').textContent = won ? '吵贏了' : '吵輸了'; $('vsBig').className = 'slam word';
+  $('vsLine').textContent = won ? '好啦，不跟你吵了' : '我自己逛'; $('vsLine').className = 'her'; B.v = won ? 0.3 : 1;
+  await bwait(2);
+  $('vsBig').className = ''; $('vs').classList.add('hide'); document.body.classList.remove('fighting'); B.on = false;
+  if (!won) return endGame('mood');
+  S.mood = 50; F.react = 0; say('走啦，繼續逛', 2.5); toast('吵贏了　怒氣降到 50', 'good');
+}
+function updateFight(dt) {
+  B.t += dt;
+  if (B.ask) {
+    const p = (B.t - B.ask.t0) / 2; $('vsBar').style.width = Math.max(0, 1 - p) * 100 + '%';
+    if (p >= 1) B.ask.done(-1);
+  }
+  const ready = B.waits.filter(w => w.t <= B.t); B.waits = B.waits.filter(w => w.t > B.t); ready.forEach(w => w.r());
+  B.talk -= dt; B.shake *= Math.max(0, 1 - dt * 6); B.lunge = B.lunge.map(v => v * Math.max(0, 1 - dt * 5));
+  const asp = innerWidth / innerHeight, wide = asp > 1, x = wide ? 0.62 : 0.4, dist = Math.max(3.3, 0.85 / (0.268 * asp));
+  vsCam.aspect = asp; vsCam.updateProjectionMatrix();
+  vsCam.position.set((Math.random() - 0.5) * B.shake * 0.12, 1.45 + (Math.random() - 0.5) * B.shake * 0.12, dist);
+  vsCam.lookAt(vsCam.position.x, wide ? 1.32 : 1.15, 0);
+  const bob = Math.sin(B.t * 7) * 0.012;
+  vsMe.g.position.set(-x + B.lunge[0] * 0.25 - B.lunge[1] * 0.12, bob, 0); vsMe.g.rotation.y = 0.75;
+  vsHer.g.position.set(x - B.lunge[1] * 0.25 + B.lunge[0] * 0.12, -bob, 0); vsHer.g.rotation.y = -0.75;
+  vsMe.root.rotation.x = B.lunge[0] * 0.2 - B.lunge[1] * 0.25; vsHer.root.rotation.x = B.lunge[1] * 0.2 - B.lunge[0] * 0.25;
+  const point = B.talk > 0 ? -1.45 + Math.sin(B.t * 22) * 0.12 : -0.25; // 她講話時指著你
+  vsHer.arms[0].rotation.x += (point - vsHer.arms[0].rotation.x) * Math.min(1, dt * 14);
+  vsHer.arms[1].rotation.z = 0.5; vsHer.arms[1].rotation.x = 0.1;
+  vsMe.arms.forEach((a, i) => { a.rotation.x = -0.5 - B.lunge[0] * 0.9; a.rotation.z = (i ? 1 : -1) * 0.35; });
+  setFace(vsHer.face, B.vs = (B.vs ?? 1) + (B.v - (B.vs ?? 1)) * Math.min(1, dt * 6));
+  vsVein.visible = B.vs > 0.68; vsVein.scale.setScalar(0.24 + Math.sin(B.t * 11) * 0.03);
+  vsMe.face.mouth.scale.y = clamp(0.9 - B.you / 70, -0.6, 1);
+}
+if (new URLSearchParams(location.search).get('jump') === 'fight') $('go').addEventListener('click', () => { S.mood = 0; });
+
 let lastDt = 0, prev = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - prev) / 1000); prev = now; lastDt = dt;
+  if (B.on) { // 吵架時商場整個暫停
+    updateFight(dt); renderer.render(vs, vsCam); requestAnimationFrame(loop); return;
+  }
   if (S.started && !S.over) {
     S.t += dt;
     const ready = waits.filter(w => w.t <= S.t); waits = waits.filter(w => w.t > S.t); ready.forEach(w => w.r());
     updateMoves(dt); updateCards(dt); updatePlayer(dt); updateHer(dt); updateAsk(dt);
     if (S.stamina <= 0) endGame('dead');
-    else if (S.mood <= 0) endGame('mood');
+    else if (S.mood <= 0) startFight();
     else if (S.t >= GAME_SECONDS) endGame('win');
   } else if (S.over) {
     updatePlayer(dt);
@@ -1640,4 +1780,4 @@ $('go').addEventListener('click', () => {
 $('again').addEventListener('click', () => location.reload());
 
 // 測試用：?debug 可以在 console 操作
-if (location.search.includes('debug')) window.DBG = { F, hand, fx, roadCards, useCard, M, her, takePhoto, toggleHand, S, P, H, shops, runShop, endGame, cam: v => { camYaw = v; } };
+if (location.search.includes('debug')) window.DBG = { B, startFight, F, hand, fx, roadCards, useCard, M, her, takePhoto, toggleHand, S, P, H, shops, runShop, endGame, cam: v => { camYaw = v; } };

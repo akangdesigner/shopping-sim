@@ -82,3 +82,32 @@ canvas{display:block}
 @keyframes pol{0%{opacity:0;transform:rotate(6deg) scale(1.3)}8%{opacity:1;transform:rotate(-4deg)}85%{opacity:1;transform:rotate(-4deg)}100%{opacity:0;transform:rotate(-4deg)}}
 
 #herFace,#hud .pad{width:20px;font-size:17px;line-height:1;text-align:center;flex:none}
+
+/* 嘴砲攻防戰 */
+.fighting #hud,.fighting #task,.fighting #fx,.fighting #warn,.fighting #toasts,.fighting #bubble,.fighting #cards,.fighting #btns,.fighting #ask,.fighting #tip,.fighting #photo,.fighting #joy{display:none!important}
+#vs{position:fixed;inset:0;z-index:30;overflow:hidden;font-family:"PingFang TC","Noto Sans TC",sans-serif;touch-action:none}
+#vs.hide{display:none}
+.vsTop{position:absolute;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(900px,94vw);display:flex;gap:26px;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.4)}
+.vsTop>div{flex:1}.vsTop .r{text-align:right}.vsTop b{font-size:16px;font-weight:900}
+.vsTop span{display:flex;height:20px;margin-top:4px;background:rgba(0,0,0,.45);border:3px solid #fff;border-radius:6px;overflow:hidden}
+.vsTop>div:first-child span{justify-content:flex-end}
+.vsTop i{display:block;height:100%;width:100%;transition:width .25s}#vsYou{background:#4fd18b}#vsHer{background:#ffb020}
+#vsLine{position:absolute;top:calc(82px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);max-width:88vw;padding:10px 20px;border-radius:16px;border:4px solid #222;font-weight:900;font-size:clamp(20px,3vw,30px);text-align:center;opacity:0;white-space:nowrap}
+#vsLine.her{opacity:1;background:#fff;color:#c01840;animation:vsLine .18s}
+#vsLine.you{opacity:1;background:#222;color:#fff;border-color:#fff;animation:vsLine2 .18s}
+@keyframes vsLine{from{margin-left:80px;opacity:0}}@keyframes vsLine2{from{margin-left:-80px;opacity:0}}
+#vsBig{position:absolute;top:42%;left:50%;transform:translate(-50%,-50%) rotate(-8deg);font-weight:900;font-style:italic;font-size:min(34vw,200px);line-height:1;color:#ffd23f;-webkit-text-stroke:6px #222;paint-order:stroke fill;opacity:0;pointer-events:none;white-space:nowrap}
+#vsBig.word{font-size:min(24vw,150px)}
+#vsBig.slam{opacity:1;animation:slam .35s cubic-bezier(.2,1.6,.4,1)}
+@keyframes slam{from{transform:translate(-50%,-50%) rotate(-8deg) scale(4);opacity:0}}
+.vsBottom{position:absolute;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(820px,94vw)}
+.vsTime{height:12px;background:rgba(0,0,0,.45);border-radius:6px;overflow:hidden;margin-bottom:10px}#vsBar{display:block;height:100%;width:0;background:#ffd23f}
+#vsOpts{display:flex;gap:10px;min-height:66px}
+#vsOpts button{flex:1;min-height:66px;border:4px solid #222;border-radius:14px;background:#fff;color:#222;font:900 19px "PingFang TC","Noto Sans TC",sans-serif;box-shadow:0 5px 0 #222;animation:vsUp .15s;touch-action:none}
+#vsOpts button i{display:inline-block;width:24px;height:24px;line-height:24px;margin-right:8px;border-radius:6px;background:#222;color:#fff;font-size:14px;font-style:normal}
+#vsOpts .picked{background:#ffd23f;transform:translateY(4px);box-shadow:none}#vsOpts .gone{opacity:.25}
+@keyframes vsUp{from{transform:translateY(40px);opacity:0}}
+.vsPop{position:absolute;top:34%;font-weight:900;font-size:clamp(24px,4vw,44px);-webkit-text-stroke:5px #222;paint-order:stroke fill;animation:vsPop 1.1s forwards;pointer-events:none;white-space:nowrap}
+.vsPop.you{left:6%}.vsPop.her{right:6%}.vsPop.good{color:#ffd23f}.vsPop.bad{color:#ff6b6b}
+@keyframes vsPop{0%{transform:scale(2);opacity:0}15%{transform:scale(1);opacity:1}70%{opacity:1}100%{transform:translateY(-50px);opacity:0}}
+@media (max-width:700px){#vsOpts{flex-direction:column}#vsOpts button{flex:none;min-height:56px}#vsOpts{min-height:188px}#vsOpts button i{display:none}}
