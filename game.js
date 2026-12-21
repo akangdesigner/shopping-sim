@@ -538,7 +538,7 @@ const dropped = [];
 const flying = [];
 
 // ================= 遊戲狀態 =================
-const S = { started: false, over: false, t: 0, stamina: 100, mood: 100, bags: 0, maxBags: 0, lastLine: '都好看啊', place: '2F 走廊',
+const S = { started: false, over: false, t: 0, stamina: 100, mood: 80, bags: 0, maxBags: 0, lastLine: '都好看啊', place: '2F 走廊',
   stats: { lost: 0, caught: 0, wrong: 0, right: 0, lipWrong: 0, drops: 0, catches: 0 } };
 
 // ================= 計時（給事件用）=================
@@ -551,12 +551,13 @@ let bubbleT = 0;
 function say(text, dur = 2.4) { $('bubble').textContent = text; $('bubble').style.display = 'block'; bubbleT = dur; }
 function toast(text, cls = '') {
   const d = document.createElement('div'); d.className = 'toast ' + cls; d.textContent = text;
-  $('toasts').appendChild(d); setTimeout(() => d.remove(), 1800);
+  $('toasts').appendChild(d); while ($('toasts').children.length > 2) $('toasts').firstChild.remove(); setTimeout(() => d.remove(), 1800);
 }
 function setTask(t) { $('task').textContent = t; }
 function changeMood(d, why) {
+  if (d < 0 && fx.shield) { fx.shield = false; toast(`${why ? why + '：' : ''}免死金牌擋掉了`, 'good'); return; }
   S.mood = clamp(S.mood + d, 0, 100);
-  if (why) toast(`${why}　她的心情 ${d > 0 ? '+' : ''}${d}`, d > 0 ? 'good' : 'bad');
+  if (why) toast(`${why}　怒氣 ${d > 0 ? '-' : '+'}${Math.abs(d)}`, d > 0 ? 'good' : 'bad');
 }
 function addBags(n, why) {
   S.bags = Math.max(0, S.bags + n); S.maxBags = Math.max(S.maxBags, S.bags);
@@ -612,6 +613,7 @@ addEventListener('keydown', e => {
     if (e.code === 'Digit1') toggleHand();
     if (e.code === 'Digit3') takePhoto();
     if (e.code === 'Digit5') drinkIt();
+    if (/^Digit[678]$/.test(e.code)) useCard(+e.code[5] - 6);
   }
   if ((e.code === 'KeyF' || e.code === 'Space') && !e.repeat) { e.preventDefault(); doAction(); }
 });
@@ -723,6 +725,83 @@ function updateMoves(dt) {
   $('face').textContent = P.collapsed ? '😵' : M.cramp > 0 ? '🥴' : M.smile ? '😁' : P.sitting || M.phone ? '😌' : S.stamina < 25 ? '😩' : S.stamina < 60 ? '😑' : '🙂';
 }
 
+// ================= 路邊的幫手卡 =================
+const CARDS = {
+  energy: { icon: '⚡', name: '提神飲料', color: '#ffd23f', tip: '體力 +40' },
+  coupon: { icon: '🎟️', name: '五折券', color: '#ff8fab', tip: '她看到打折，怒氣 -25' },
+  call: { icon: '📞', name: '閨蜜來電', color: '#9fd8ff', tip: '她講電話 15 秒，不回頭也不問問題' },
+  cart: { icon: '🛒', name: '購物推車', color: '#b8e6a0', tip: '25 秒袋子不重也不會掉' },
+  shield: { icon: '🛡️', name: '免死金牌', color: '#e3c26b', tip: '擋掉下一次惹她生氣' },
+};
+const hand = [];                    // 手上的卡，最多 3 張
+const fx = { call: 0, cart: 0, shield: false };
+const cardMats = {};
+for (const k in CARDS) cardMats[k] = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false, map: canvasTex(256, 352, (g, w, h) => {
+  g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.fillStyle = CARDS[k].color; g.fillRect(14, 14, w - 28, h - 28);
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '120px sans-serif'; g.fillStyle = '#222'; g.fillText(CARDS[k].icon, w / 2, 145);
+  g.font = '800 44px "PingFang TC","Noto Sans TC",sans-serif'; g.fillText(CARDS[k].name, w / 2, 290);
+}) });
+const roadCards = [];
+let cardBag = [];
+const nextCard = () => { if (!cardBag.length) cardBag = Object.keys(CARDS).sort(() => Math.random() - 0.5); return cardBag.pop(); };
+for (let k = 0, z = -8; z > CORR_END + 8; k++, z -= 16) {
+  const kind = nextCard(), g = new THREE.Group();
+  const face = mesh(new THREE.PlaneGeometry(0.62, 0.85), cardMats[kind], 0, 1.05, 0, g);
+  const ring = mesh(new THREE.RingGeometry(0.42, 0.52, 32), new THREE.MeshBasicMaterial({ color: '#ffb300', transparent: true, opacity: 0.75 }), 0, 0.02, 0, g, false);
+  ring.rotation.x = -Math.PI / 2;
+  g.position.set((k % 2 ? 1 : -1) * rand(2.2, 2.9), 0, z); scene.add(g);
+  roadCards.push({ g, face, kind, back: 0 });
+}
+let fullCD = 0;
+function updateCards(dt) {
+  fullCD -= dt;
+  for (const c of roadCards) {
+    if (c.back) { if (S.t > c.back && Math.abs(c.g.position.z - P.pos.z) > 25) { c.back = 0; c.kind = nextCard(); c.face.material = cardMats[c.kind]; } }
+    c.g.visible = !c.back && !camFocus;
+    if (!c.g.visible) continue;
+    c.face.rotation.y = Math.sin(S.t * 1.6 + c.g.position.z) * 0.5; c.face.position.y = 1.05 + Math.sin(S.t * 3 + c.g.position.z) * 0.07;
+    if (Math.hypot(c.g.position.x - P.pos.x, c.g.position.z - P.pos.z) < 0.95) {
+      if (hand.length >= 3) { if (fullCD <= 0) { fullCD = 3; toast('卡片滿了，先用一張'); } continue; }
+      hand.push(c.kind); c.back = S.t + 60; toast(`撿到「${CARDS[c.kind].name}」`, 'good'); drawHand();
+    }
+  }
+  const left = [];
+  if (fx.call > S.t) left.push(`📞 ${Math.ceil(fx.call - S.t)}`);
+  if (fx.cart > S.t) left.push(`🛒 ${Math.ceil(fx.cart - S.t)}`);
+  if (fx.shield) left.push('🛡️');
+  $('fx').textContent = left.join('　');
+  cart.visible = fx.cart > S.t && !P.sitting && !P.collapsed;
+  bagGroup.position.set(0, cart.visible ? 0.98 : 0.95, cart.visible ? 0.8 : 0.38);
+}
+function drawHand() {
+  $('cards').innerHTML = '';
+  hand.forEach((k, i) => {
+    const b = document.createElement('button'); b.style.background = CARDS[k].color;
+    b.innerHTML = `<i>${CARDS[k].icon}</i>${CARDS[k].name}<small>${i + 6}</small>`;
+    b.addEventListener('pointerdown', e => { e.stopPropagation(); useCard(i); });
+    $('cards').appendChild(b);
+  });
+}
+function useCard(i) {
+  const k = hand[i];
+  if (!k || !S.started || S.over) return;
+  if (k === 'shield' && fx.shield) return toast('已經有一張金牌了');
+  hand.splice(i, 1); drawHand();
+  toast(`${CARDS[k].name}：${CARDS[k].tip}`, 'good');
+  if (k === 'energy') S.stamina = Math.min(100, S.stamina + 40);
+  else if (k === 'coupon') { changeMood(25); say('欸五折耶！'); }
+  else if (k === 'shield') fx.shield = true;
+  else if (k === 'cart') fx.cart = S.t + 25;
+  else if (k === 'call') { fx.call = S.t + 15; H.look = null; cone.visible = false; $('warn').classList.remove('on'); say('喂～我跟你說', 3); }
+}
+const cart = new THREE.Group(); // 推車
+{
+  for (const y of [0.55, 0.75, 0.95]) { for (const x of [-0.3, 0.3]) box(0.02, 0.02, 0.8, CHROME(), x, y, 0.85, cart); for (const z of [0.45, 1.25]) box(0.62, 0.02, 0.02, CHROME(), 0, y, z, cart); }
+  for (const x of [-0.3, 0.3]) for (const z of [0.45, 1.25]) { box(0.025, 0.85, 0.025, CHROME(), x, 0.53, z, cart); const w = cyl(0.06, 0.06, 0.04, mat('#222'), x, 0.06, z, cart); w.rotation.z = Math.PI / 2; }
+  box(0.6, 0.02, 0.8, CHROME(), 0, 0.54, 0.85, cart); box(0.66, 0.04, 0.04, mat('#c0392b', 0.4), 0, 1.0, 0.36, cart);
+  cart.visible = false; me.g.add(cart);
+}
+
 let actionKind = null, actionTarget = null;
 let findTask = null;
 function nearestLip() {
@@ -801,7 +880,7 @@ function updatePlayer(dt) {
 
   // 提袋晃動
   const angVel = wrap(P.yaw - P.lastYaw) / Math.max(dt, 1e-4); P.lastYaw = P.yaw;
-  const target = clamp(angVel * 0.05 * (1 + S.bags * 0.3) * (P.speed / 3.3), -1.6, 1.6);
+  const target = clamp(angVel * 0.05 * (1 + S.bags * 0.3) * (P.speed / 3.3), -1.6, 1.6) * (fx.cart > S.t ? 0 : 1);
   P.swayV += ((target - P.sway) * 30 - P.swayV * 6) * dt;
   P.sway += P.swayV * dt;
   if (Math.abs(P.sway) > 0.78 && S.bags >= 2 && !S.over) dropBag();
@@ -810,9 +889,10 @@ function updatePlayer(dt) {
 
   // 體力
   let drain;
+  const load = fx.cart > S.t ? 0 : S.bags;
   if (P.sitting) drain = -7;
-  else if (moving) drain = 0.3 + 0.12 * S.bags + (sprint ? 1.1 : 0);
-  else drain = 0.12 + 0.05 * S.bags;
+  else if (moving) drain = 0.3 + 0.12 * load + (sprint ? 1.1 : 0);
+  else drain = 0.12 + 0.05 * load;
   S.stamina = clamp(S.stamina - drain * dt, 0, 100);
 
   // 畫面
@@ -825,9 +905,9 @@ function updatePlayer(dt) {
   } else {
     phone.visible = false; me.head.rotation.x = S.stamina < 25 ? 0.25 : 0;
     animWalk(me, P.speed, dt);
-    const hold = S.bags > 0 ? -0.55 : 0;
-    me.arms[0].rotation.x = hold - (S.bags ? 0 : me.legs[0].rotation.x);
-    me.arms[1].rotation.x = hold - (S.bags ? 0 : me.legs[1].rotation.x);
+    const hold = cart.visible ? -0.8 : S.bags > 0 ? -0.55 : 0;
+    me.arms[0].rotation.x = hold - (hold ? 0 : me.legs[0].rotation.x);
+    me.arms[1].rotation.x = hold - (hold ? 0 : me.legs[1].rotation.x);
     if (M.phone) { phone.visible = true; me.arms[1].rotation.x = -1.25; me.head.rotation.x = 0.4; }
     me.arms.forEach(a => { a.rotation.z = 0; });
     if (M.hand) { me.arms[0].rotation.x = 0; me.arms[0].rotation.z = -0.22; me.arms[1].rotation.z = 0.22; }
@@ -921,7 +1001,7 @@ function updateHer(dt) {
   }
 
   // 回頭檢查
-  if (!H.look && !M.hand && !H.photo && (H.state === 'walk' || H.state === 'window') && !asking) {
+  if (!H.look && !M.hand && !H.photo && fx.call < S.t && (H.state === 'walk' || H.state === 'window') && !asking) {
     H.lookT -= dt;
     if (H.lookT <= 0) {
       H.lookT = rand(8, 15);
@@ -930,7 +1010,7 @@ function updateHer(dt) {
     }
   }
   // 走廊上的問題
-  if (H.state === 'walk' && !asking && !H.look) {
+  if (H.state === 'walk' && !asking && !H.look && fx.call < S.t) {
     H.qT -= dt;
     if (H.qT <= 0) { H.qT = rand(26, 40); corridorQuestion(); }
   }
@@ -958,7 +1038,7 @@ function updateHer(dt) {
   her.g.position.copy(H.pos); her.g.rotation.y = H.yaw;
   if (H.state !== 'event' || moveSpeed > 0) {
     animWalk(her, moveSpeed, dt);
-    if (!lipsticks[0].visible) { her.arms[0].rotation.x = -her.legs[0].rotation.x; her.arms[1].rotation.x = -her.legs[1].rotation.x; }
+    if (!lipsticks[0].visible) { her.arms[0].rotation.x = -her.legs[0].rotation.x; her.arms[1].rotation.x = -her.legs[1].rotation.x; her.arms[1].rotation.z = 0; if (fx.call > S.t) { her.arms[1].rotation.x = -2.6; her.arms[1].rotation.z = -0.25; } }
   }
 }
 
@@ -1333,7 +1413,9 @@ function clockText() {
 function updateHUD(dt) {
   $('stam').style.width = S.stamina + '%';
   $('stam').style.background = S.stamina < 25 ? '#ff5a36' : '#f4c430';
-  $('mood').style.width = S.mood + '%';
+  const anger = 100 - S.mood; // 內部記心情，畫面顯示怒氣
+  $('mood').style.width = anger + '%';
+  $('mood').classList.toggle('hot', anger >= 70);
   $('clock').textContent = clockText();
   const sh = shopContaining(P.pos);
   $('place').textContent = sh ? sh.name : '2F 走廊';
@@ -1441,7 +1523,7 @@ function drawCard(kind) {
     center('21:00 商場打烊，你還站著', 380, font(800, 46), '#3b2f12');
     center(`最多同時拿 ${S.maxBags} 個袋子`, 500, font(700, 42), '#3b2f12');
     center(`說錯話 ${st.wrong} 次・偷懶被抓 ${st.caught} 次`, 570, font(700, 42), '#3b2f12');
-    center(`剩餘體力 ${Math.round(S.stamina)}%・她的心情 ${Math.round(S.mood)}%`, 640, font(700, 42), '#3b2f12');
+    center(`剩餘體力 ${Math.round(S.stamina)}%・女友怒氣 ${Math.round(100 - S.mood)}%`, 640, font(700, 42), '#3b2f12');
     center('你說的最後一句話', 780, font(700, 36), '#7a6a40');
     center(`「${S.lastLine}」`, 860, font(900, 54), '#3b2f12');
     center(`稱號：${title()}`, 1000, font(900, 54), '#c0395f');
@@ -1458,7 +1540,7 @@ function loop(now) {
   if (S.started && !S.over) {
     S.t += dt;
     const ready = waits.filter(w => w.t <= S.t); waits = waits.filter(w => w.t > S.t); ready.forEach(w => w.r());
-    updateMoves(dt); updatePlayer(dt); updateHer(dt); updateAsk(dt);
+    updateMoves(dt); updateCards(dt); updatePlayer(dt); updateHer(dt); updateAsk(dt);
     if (S.stamina <= 0) endGame('dead');
     else if (S.mood <= 0) endGame('mood');
     else if (S.t >= GAME_SECONDS) endGame('win');
@@ -1494,4 +1576,4 @@ $('go').addEventListener('click', () => {
 $('again').addEventListener('click', () => location.reload());
 
 // 測試用：?debug 可以在 console 操作
-if (location.search.includes('debug')) window.DBG = { M, her, takePhoto, toggleHand, S, P, H, shops, runShop, endGame, cam: v => { camYaw = v; } };
+if (location.search.includes('debug')) window.DBG = { hand, fx, roadCards, useCard, M, her, takePhoto, toggleHand, S, P, H, shops, runShop, endGame, cam: v => { camYaw = v; } };
