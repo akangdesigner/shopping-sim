@@ -217,9 +217,9 @@ const ceilMat = new THREE.MeshStandardMaterial({ color: '#f4eee4', roughness: 0.
 }
 
 const SHOP_INFO = {
-  beauty: { names: ['屈原氏', '暴牙', '康是沒', '絲芙蘿蔔'], glow: '#ff8fb0', wall: '#f3e3e2', floor: 'tile' },
+  beauty: { names: ['屈原氏', '寶鴨', '康是沒', '絲芙蘿蔔'], glow: '#ff8fb0', wall: '#f3e3e2', floor: 'tile' },
   shoes: { names: ['阿迪不達', '耐操', '新百不倫', '勃肯雞'], glow: '#ffc987', wall: '#e8ddcd', floor: 'wood' },
-  clothes: { names: ['優衣褲', '無印涼品', '古遲', '薩拉拉'], glow: '#a9cfff', wall: '#ebe8e2', floor: 'wood' },
+  clothes: { names: ['優衣褲', '無印涼品', '古遲到', 'NEET'], glow: '#a9cfff', wall: '#ebe8e2', floor: 'wood' },
   drink: { names: ['五十難', '可不渴'], glow: '#a8e59b', wall: '#dfe6d8', floor: 'tile' },
   tech: { names: ['燦昆蟲', '水果手機行'], glow: '#b9c4ff', wall: '#e6e7ea', floor: 'tile' },
   book: { names: ['誠實品', '金石糖'], glow: '#ffd9a0', wall: '#e4d6c3', floor: 'wood' },
@@ -511,7 +511,7 @@ const P = { pos: V(0, 0, 0), yaw: Math.PI, speed: 0, sitting: null, sway: 0, swa
 const bagGroup = new THREE.Group(); bagGroup.position.set(0, 0.95, 0.38); me.root.add(bagGroup);
 const phone = box(0.12, 0.2, 0.03, '#222', 0, -0.62, 0.12, me.arms[1]); phone.visible = false;
 const BAG_COLORS = ['#c23b30', '#3f7f78', '#d98a97', '#5f7fa0', '#e9dfcf', '#c9a063', '#5d6b57', '#3b3a40'];
-const BAG_LOGOS = ['優衣褲', '屈原氏', '阿迪不達', '暴牙', '無印涼品', '耐操', '古遲', '康是沒'];
+const BAG_LOGOS = ['優衣褲', '屈原氏', '阿迪不達', '寶鴨', '無印涼品', '耐操', '古遲到', '康是沒'];
 let logoMats = null;
 function paperBag(color, g, n = Math.floor(Math.random() * BAG_LOGOS.length)) {
   logoMats = logoMats || BAG_LOGOS.map(t => new THREE.MeshBasicMaterial({ map: textTexture(t, '#2b2628', '#fff', 320, 100) })); // 紙袋：袋身＋提繩＋店標
