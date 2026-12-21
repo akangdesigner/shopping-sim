@@ -184,6 +184,21 @@ function buildShop(side, i, kind) {
     for (const dz of [-6, 6]) { solid(1.2, 2.0, 3, '#fde3ea', ix(11.2), 1.0, zc + dz); for (let k = 0; k < 5; k++) box(0.3, 0.3, 0.3, pick(cols), ix(10.5), 0.5 + (k % 3) * 0.6, zc + dz - 1 + (k % 2)); }
     shop.spot = V(ix(8.4), 0, zc);
     shop.counter = V(ix(9.5), 0, zc);
+    // 試色桌：一整排差不多的紅
+    const tz = zc + 8.6;
+    solid(8.4, 1.0, 0.8, '#ffffff', ix(6), 0.5, tz);
+    box(8.45, 0.06, 0.85, '#ff9ab8', ix(6), 1.02, tz);
+    const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTexture('試色區', '#ffd6e2', '#222', 384, 128) }));
+    sign.scale.set(1.8, 0.6, 1); sign.position.set(ix(6), 2.3, tz + 0.2); scene.add(sign);
+    shop.lipItems = [];
+    for (let k = 0; k < 12; k++) {
+      const x = ix(2.4 + k * 0.65);
+      const lm = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.3, 8), mat('#b8233f'));
+      lm.position.set(x, 1.2, tz + 0.15); scene.add(lm);
+      const card = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.3), new THREE.MeshBasicMaterial({ color: '#fff' }));
+      card.position.set(x, 1.2, tz - 0.43); card.rotation.y = Math.PI; card.rotation.x = 0; scene.add(card);
+      shop.lipItems.push({ mesh: lm, card, pos: V(x, 0, tz), num: 0 });
+    }
   } else if (kind === 'shoes') {
     for (const dz of [-6, 0, 6]) {
       solid(0.8, 2.2, 4, '#e8c99a', ix(11.4), 1.1, zc + dz);
@@ -202,6 +217,18 @@ function buildShop(side, i, kind) {
     solid(1.6, 0.9, 1.6, '#ffffff', ix(6), 0.45, zc - 6.5);
     for (let k = 0; k < 4; k++) box(0.7, 0.12, 0.5, pick(['#ff7aa2', '#7ec8e3', '#f4c430', '#9b7fd1']), ix(6), 0.96 + k * 0.12, zc - 6.5);
     shop.spot = V(ix(7.6), 0, zc);
+    // 試衣間（靠後牆中間）
+    for (const dz of [-1.25, 1.25]) solid(2.1, 2.3, 0.15, '#f1e4f0', ix(10.85), 1.15, zc + dz);
+    box(0.15, 0.25, 2.65, '#f1e4f0', ix(9.8), 2.2, zc);
+    const curtain = new THREE.Mesh(new THREE.PlaneGeometry(2.35, 2.0), new THREE.MeshLambertMaterial({ color: '#c0395f', side: THREE.DoubleSide }));
+    curtain.position.set(ix(9.8), 1.05, zc); curtain.rotation.y = Math.PI / 2; scene.add(curtain);
+    addCollider(ix(9.75), ix(9.85), zc - 1.2, zc + 1.2);
+    const fsign = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTexture('試衣間', '#fff', '#c0395f', 384, 128) }));
+    fsign.scale.set(1.5, 0.5, 1); fsign.position.set(ix(9.6), 2.75, zc); scene.add(fsign);
+    makeBench(ix(6.3), zc - 3, s > 0 ? Math.PI / 2 : -Math.PI / 2);
+    const bsign = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTexture('男友休息區', '#fff1c9', '#222', 512, 128) }));
+    bsign.scale.set(2, 0.5, 1); bsign.position.set(ix(6.3), 1.9, zc - 3); scene.add(bsign);
+    shop.booth = { curtain, in: V(ix(10.9), 0, zc), out: V(ix(8.7), 0, zc) };
   } else {
     solid(1.2, 1.1, 4, '#ffffff', ix(9), 0.55, zc);
     for (const dz of [-6, 6]) solid(1, 2.1, 3, info.color, ix(11.3), 1.05, zc + dz);
@@ -211,6 +238,15 @@ function buildShop(side, i, kind) {
 for (const side of [-1, 1]) LAYOUT[side].forEach((k, i) => buildShop(side, i, k));
 // 走廊上的椅子（兩間店中間）
 for (let i = 0; i < SHOP_N - 1; i++) { const x = i % 2 ? 4.9 : -4.9; makeBench(x, doorZ(i) - SHOP_LEN / 2, x > 0 ? -Math.PI / 2 : Math.PI / 2); }
+
+function setLip(it, num, color) {
+  it.num = num;
+  if (it.card.material.map) it.card.material.map.dispose();
+  it.card.material.map = textTexture('#' + num, '#ffffff', '#222', 256, 140); it.card.material.needsUpdate = true;
+  if (color) it.mesh.material = mat(color);
+}
+const LIP_REDS = ['#b8233f', '#bb2541', '#b52a40', '#c0263f', '#b3203b', '#bd2c45', '#b92640', '#c12a44'];
+for (const sh of shops) if (sh.lipItems) sh.lipItems.forEach(it => setLip(it, 400 + Math.floor(rand(1, 60)), pick(LIP_REDS)));
 
 const shopAt = (side, i) => shops.find(s => s.side === side && s.i === i);
 function shopContaining(p) {
@@ -229,27 +265,28 @@ function makePerson(o) {
   const head = new THREE.Group(); head.position.y = 1.78; root.add(head);
   head.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.27, 1), mat(o.skin)));
   for (const ex of [-0.09, 0.09]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 4), mat('#222')); e.position.set(ex, 0.02, 0.25); head.add(e); }
+  let skirt = null;
   if (o.female) {
     const hair = new THREE.Mesh(new THREE.IcosahedronGeometry(0.3, 1), mat(o.hair)); hair.position.set(0, 0.05, -0.05); hair.scale.set(1.05, 1.05, 1); head.add(hair);
     const back = box(0.5, 0.65, 0.18, o.hair, 0, -0.25, -0.18, head);
     const bang = box(0.46, 0.12, 0.12, o.hair, 0, 0.2, 0.2, head);
-    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.42, 0.45, 8), mat(o.pants)); skirt.position.y = 0.78; root.add(skirt);
+    skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.42, 0.45, 8), mat(o.pants)); skirt.position.y = 0.78; root.add(skirt);
   } else {
     const hair = new THREE.Mesh(new THREE.IcosahedronGeometry(0.28, 1), mat(o.hair)); hair.position.set(0, 0.09, -0.03); hair.scale.set(1.02, 0.75, 1.02); head.add(hair);
   }
-  const legs = [], arms = [];
+  const legs = [], arms = [], sleeves = [];
   for (const sx of [-1, 1]) {
     const lp = new THREE.Group(); lp.position.set(sx * 0.13, 0.8, 0); root.add(lp);
     box(0.17, 0.78, 0.19, o.female ? o.skin : o.pants, 0, -0.39, 0, lp);
     box(0.2, 0.1, 0.3, '#333', 0, -0.76, 0.05, lp);
     legs.push(lp);
     const ap = new THREE.Group(); ap.position.set(sx * 0.4, 1.45, 0); root.add(ap);
-    box(0.13, 0.58, 0.15, o.shirt, 0, -0.27, 0, ap);
+    sleeves.push(box(0.13, 0.58, 0.15, o.shirt, 0, -0.27, 0, ap));
     const hand = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 4), mat(o.skin)); hand.position.y = -0.6; ap.add(hand);
     arms.push(ap);
   }
   scene.add(g);
-  return { g, root, head, legs, arms, body, phase: 0 };
+  return { g, root, head, legs, arms, body, skirt, sleeves, phase: 0 };
 }
 function animWalk(p, speed, dt) {
   p.phase += speed * dt * 3.2;
@@ -402,8 +439,16 @@ $('run').addEventListener('pointerup', runOff); $('run').addEventListener('point
 $('act').addEventListener('pointerdown', e => { e.stopPropagation(); doAction(); });
 
 let actionKind = null, actionTarget = null;
+let findTask = null;
+function nearestLip() {
+  if (!findTask) return null;
+  let best = null, bd = 1.35;
+  for (const it of findTask.items) { const d = Math.hypot(it.pos.x - P.pos.x, it.pos.z - P.pos.z); if (d < bd) { bd = d; best = it; } }
+  return best;
+}
 function findAction() {
   if (P.collapsed) return [null];
+  if (findTask && !P.sitting) { const it = nearestLip(); if (it) return ['takeLip', it, `拿 #${it.num}`]; }
   if (P.sitting) return ['stand', null, '站起來'];
   for (const d of dropped) if (d.pos.distanceTo(P.pos) < 1.6) return ['pickup', d, '撿袋子'];
   for (const b of benches) if (b.pos.distanceTo(P.pos) < 1.8) return ['sit', b, '坐下'];
@@ -411,6 +456,7 @@ function findAction() {
 }
 function doAction() {
   if (!S.started || S.over) return;
+  if (actionKind === 'takeLip') { const f = findTask; findTask = null; f.resolve(actionTarget); return; }
   if (actionKind === 'sit') { P.sitting = actionTarget; P.pos.copy(actionTarget.pos); P.yaw = actionTarget.yaw; toast('坐下滑手機…'); }
   else if (actionKind === 'stand') { P.sitting = null; const f = V(Math.sin(P.yaw), 0, Math.cos(P.yaw)); P.pos.addScaledVector(f, 0.9); }
   else if (actionKind === 'pickup') {
@@ -654,6 +700,9 @@ async function beautyEvent(shop) {
   H.yawOverride = faceToward(shop.counter);
   say('我看一下口紅');
   await wait(2.5);
+  await waitPlayerNear(7, shop.name);
+  await findLipTask(shop);
+  if (S.over) return;
   await waitPlayerNear(6, shop.name);
   setTask('看她手上的口紅');
   H.yawOverride = faceToward(P.pos);
@@ -694,6 +743,33 @@ async function beautyEvent(shop) {
   await wait(0.6);
 }
 
+async function findLipTask(shop) {
+  const items = shop.lipItems;
+  const t = 400 + Math.floor(rand(2, 58));
+  const tStr = String(t), rev = Number(tStr[0] === '4' ? tStr.split('').reverse().join('') : t + 100);
+  const pool = new Set([t]);
+  for (const n of [t - 1, t + 1, t + 10, t - 10, rev, Number(tStr[0] + tStr[2] + tStr[1])]) if (n >= 100 && n <= 999) pool.add(n);
+  while (pool.size < items.length) pool.add(400 + Math.floor(rand(1, 99)));
+  const nums = [...pool].slice(0, items.length).sort(() => Math.random() - 0.5);
+  items.forEach((it, k) => setLip(it, nums[k], pick(LIP_REDS)));
+  H.yawOverride = faceToward(P.pos);
+  say(`幫我去試色區拿 #${t}`, 3.5);
+  setTask(`去「試色區」拿 #${t}`);
+  toast(`她要 #${t}，走到口紅前面按「拿」`);
+  let res;
+  const p = new Promise(r => { findTask = { items, resolve: r }; });
+  const token = findTask;
+  (async () => { await wait(11); if (findTask === token) say(`#${t} 啦，快點`, 2.5); })();
+  (async () => { await wait(22); if (findTask === token) { findTask = null; token.resolve(null); } })();
+  res = await p;
+  items.forEach(it => { it.mesh.position.y = 1.2; it.card.position.y = 1.2; it.card.scale.setScalar(1); });
+  if (S.over) return;
+  if (!res) { changeMood(-12, '太慢了'); say('算了我自己拿'); S.stats.wrong++; S.lastLine = '我找不到'; }
+  else if (res.num === t) { changeMood(6, '拿對了'); say('對，就這支'); S.stats.right++; S.lastLine = `是 #${t} 吧`; }
+  else { changeMood(-10, '拿錯了'); say(`這是 #${res.num} 啦`, 2.5); S.stats.wrong++; S.stats.lipWrong++; S.lastLine = `是 #${res.num} 吧`; }
+  await wait(1.6);
+}
+
 // ---------- 服飾：接衣服 ----------
 const ringGeo = new THREE.RingGeometry(0.55, 0.85, 20);
 async function clothesEvent(shop) {
@@ -712,7 +788,7 @@ async function clothesEvent(shop) {
     her.arms[1].rotation.x = -2.2;
     const a = rand(0, Math.PI * 2), r = rand(1.4, 2.8);
     const target = V(P.pos.x + Math.cos(a) * r, 0, P.pos.z + Math.sin(a) * r);
-    const xs = [shop.fx + shop.side * 1, shop.fx + shop.side * 10.5].sort((p, q) => p - q);
+    const xs = [shop.fx + shop.side * 1, shop.fx + shop.side * 9.2].sort((p, q) => p - q);
     target.x = clamp(target.x, xs[0], xs[1]); target.z = clamp(target.z, shop.z1 + 1.2, shop.z2 - 1.2);
     const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: '#ff3355', side: THREE.DoubleSide }));
     ring.rotation.x = -Math.PI / 2; ring.position.copy(target).setY(0.05); scene.add(ring);
@@ -737,10 +813,91 @@ async function clothesEvent(shop) {
     await wait(0.7);
   }
   await wait(0.8);
-  say('好像都不太對……', 2); await wait(2);
-  say('算了買這件就好', 2);
-  addBags(1 - caught, caught ? `衣服還回去，留一袋給你` : '她買了一件，袋子給你');
-  await wait(1);
+  if (S.over) return;
+  await fittingRoom(shop, caught);
+}
+
+const OUTFITS = [['#9b7fd1', '#2f2f3a'], ['#ffffff', '#7ec8e3'], ['#f4c430', '#3a5a8a'], ['#6dbb7a', '#fff1c9'], ['#e85d3f', '#222222'], ['#7ec8e3', '#ffffff'], ['#222222', '#e85d3f']];
+const HER_LOOK = ['#ff8fab', '#fff1c9'];
+function dressHer([top, bottom]) {
+  her.body.material = mat(top); her.sleeves.forEach(m => m.material = mat(top)); her.skirt.material = mat(bottom);
+}
+async function shakeCurtain(c, sec) {
+  let t = 0;
+  while (t < sec) { await nextFrame(); t += lastDt; c.rotation.z = Math.sin(t * 30) * 0.06; c.position.y = 1.05 + Math.sin(t * 23) * 0.03; }
+  c.rotation.z = 0; c.position.y = 1.05;
+}
+async function fittingRoom(shop, caught) {
+  const b = shop.booth;
+  say('我去試穿，包包先給你', 2.5);
+  addBags(1 - caught, caught ? '衣服還她試穿，換你拿她的包包' : '她的包包也給你拿');
+  await wait(1.2);
+  await herWalkTo([b.out, b.in]);
+  her.g.visible = false;
+  setTask('在試衣間外面等');
+  toast('累了可以坐男友休息區');
+  const outfits = [...OUTFITS].sort(() => Math.random() - 0.5).slice(0, 3);
+  const liked = Math.floor(Math.random() * 3);
+  const near = () => Math.hypot(P.pos.x - b.out.x, P.pos.z - b.out.z) < 6.5;
+  for (let r = 0; r < 3 && !S.over; r++) {
+    await wait(rand(4, 6.5));
+    $('warn').textContent = '簾子動了'; $('warn').classList.add('on');
+    await shakeCurtain(b.curtain, 1.3);
+    $('warn').classList.remove('on');
+    if (S.over) return;
+    dressHer(outfits[r]);
+    H.pos.copy(b.out); her.g.visible = true;
+    H.yawOverride = null; H.yaw = faceToward(P.pos);
+    setTask('看她穿這套的反應');
+    if (!near()) { changeMood(-10, '人不在'); say('你跑去哪了？', 2.5); S.stats.wrong++; }
+    else if (P.sitting) { changeMood(-6, '在滑手機'); say('你有在看嗎？', 2.5); S.stats.caught++; }
+    if (near() && !P.sitting) { camFocus = 'fit'; await wait(0.5); }
+    // 她的反應：喜歡就轉一圈，不喜歡就低頭
+    if (r === liked) {
+      say(pick(['欸這件不錯', '喔喔喔', '好像可以']), 2);
+      let t = 0; const y0 = H.yaw;
+      while (t < 1.1) { await nextFrame(); t += lastDt; H.yaw = y0 + (t / 1.1) * Math.PI * 2; }
+      H.yaw = y0;
+    } else {
+      say(pick(['嗯……', '好像怪怪的', '這個肩膀……']), 2);
+      her.head.rotation.x = 0.55; her.arms[0].rotation.x = -0.6;
+      await wait(1.2);
+      her.head.rotation.x = 0; her.arms[0].rotation.x = 0;
+    }
+    if (S.over) return;
+    H.yawOverride = faceToward(P.pos);
+    const opts = [
+      { label: '好看欸', ok: r === liked },
+      { label: '好像有點怪', ok: r !== liked },
+      { label: '都好看', ok: false, lazy: true },
+    ].sort(() => Math.random() - 0.5);
+    const idx = await ask('「這套呢？」', opts, 4, { jitter: S.stamina < 35 });
+    camFocus = false;
+    if (S.over) return;
+    if (idx < 0) { changeMood(-10, '沒回答'); say('你幹嘛不講話'); S.stats.wrong++; S.lastLine = '……'; }
+    else {
+      const o = opts[idx]; S.lastLine = o.label;
+      if (!near()) { changeMood(-8, '離太遠'); say('你那麼遠看得到喔'); S.stats.wrong++; }
+      else if (o.ok) { changeMood(4); say(r === liked ? '對吧！' : '對吧，我也覺得'); S.stats.right++; }
+      else if (o.lazy) { changeMood(-9, '敷衍'); say('你很敷衍欸'); S.stats.wrong++; }
+      else { changeMood(-10, '說錯話'); say(r === liked ? '……你不喜歡喔' : '你真的覺得好看？'); S.stats.wrong++; }
+    }
+    await wait(1.4);
+    if (r < 2) { await herWalkTo([b.in]); her.g.visible = false; H.state = 'event'; }
+  }
+  if (S.over) return;
+  // 最後換回原本的衣服出來問
+  await herWalkTo([b.in]); her.g.visible = false; await wait(2.5);
+  dressHer(HER_LOOK); H.pos.copy(b.out); her.g.visible = true; H.yawOverride = faceToward(P.pos);
+  say('所以哪套最好？', 4);
+  const order = [0, 1, 2];
+  const idx = await ask('「所以哪套最好？」', order.map(k => ({ label: `第 ${k + 1} 套`, color: outfits[k][0] })), 5);
+  if (S.over) return;
+  if (idx === liked) { changeMood(10, '你有記得'); say('你有在看耶！'); S.stats.right++; S.lastLine = `第 ${liked + 1} 套`; }
+  else { changeMood(-15, '選錯'); say(idx < 0 ? '你根本沒在看' : '那套我穿起來很怪欸'); S.stats.wrong++; S.lastLine = idx < 0 ? '……' : `第 ${idx + 1} 套`; }
+  await wait(1.8);
+  if (Math.random() < 0.3) { say('……算了都不要好了', 2.5); await wait(2); }
+  else { say(`買第 ${liked + 1} 套`, 2); await wait(1.2); addBags(1, '又一袋給你'); }
 }
 
 // ---------- 鞋店：坐著等她試鞋 ----------
@@ -806,7 +963,11 @@ let camFocus = false;
 const camPos = V(0, 4.4, 6.5), camLook = V();
 function updateCamera(dt) {
   let wantPos, wantLook;
-  if (camFocus) {
+  if (camFocus === 'fit') { // 試衣間：拉近看她整身
+    const toMe = V(P.pos.x - H.pos.x, 0, P.pos.z - H.pos.z).normalize();
+    wantPos = H.pos.clone().addScaledVector(toMe, 3.4).setY(1.9);
+    wantLook = H.pos.clone().setY(1.0);
+  } else if (camFocus) {
     const toHer = V(H.pos.x - P.pos.x, 0, H.pos.z - P.pos.z).normalize();
     wantPos = P.pos.clone().addScaledVector(toHer, 0.25).setY(1.85);
     wantLook = herHead().setY(1.55);
@@ -834,6 +995,15 @@ function updateHUD(dt) {
   const sh = shopContaining(P.pos);
   $('place').textContent = sh ? sh.name : '2F 走廊';
   [actionKind, actionTarget] = findAction();
+  if (findTask) {
+    const nl = actionKind === 'takeLip' ? actionTarget : null;
+    for (const it of findTask.items) {
+      const on = it === nl;
+      it.mesh.position.y += ((on ? 1.45 + Math.sin(S.t * 8) * 0.05 : 1.2) - it.mesh.position.y) * Math.min(1, dt * 12);
+      it.card.scale.setScalar(on ? 1.6 : 1);
+      it.card.position.y += ((on ? 2.45 : 1.2) - it.card.position.y) * Math.min(1, dt * 12);
+    }
+  }
   const label = findAction()[2];
   $('act').classList.toggle('hide', !actionKind);
   if (label) $('act').textContent = label;
@@ -868,7 +1038,7 @@ function aliveText() {
 }
 async function endGame(kind) {
   if (S.over) return;
-  S.over = true; asking && asking.finish(-1); waits = [];
+  S.over = true; camFocus = false; findTask = null; asking && asking.finish(-1); waits = [];
   cone.visible = false; $('warn').classList.remove('on');
   if (kind === 'dead') {
     P.collapsed = true; P.sitting = null;
@@ -969,8 +1139,15 @@ $('go').addEventListener('click', () => {
   $('start').classList.add('hide');
   S.started = true; camYaw = Math.PI;
   say('走吧，今天要逛到打烊喔', 3);
+  // 試玩跳關：?jump=beauty / clothes / shoes
+  const jump = new URLSearchParams(location.search).get('jump');
+  const sh = ENTERABLE.has(jump) && shops.find(x => x.kind === jump);
+  if (sh) {
+    H.lastDoor = sh.i; H.pos.set(sh.side * 2, 0, sh.zc); P.pos.set(0, 0, sh.zc + 4);
+    runShop(sh);
+  }
 });
 $('again').addEventListener('click', () => location.reload());
 
 // 測試用：?debug 可以在 console 操作
-if (location.search.includes('debug')) window.DBG = { S, P, H, shops, runShop, endGame };
+if (location.search.includes('debug')) window.DBG = { S, P, H, shops, runShop, endGame, cam: v => { camYaw = v; } };
