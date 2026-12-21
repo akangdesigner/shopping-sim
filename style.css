@@ -6,7 +6,7 @@ canvas{display:block}
 #hud{position:fixed;top:calc(10px + env(safe-area-inset-top));left:10px;width:min(240px,58vw);background:rgba(30,24,36,.82);color:#fff;border-radius:14px;padding:10px 12px;font-size:13px;z-index:10;pointer-events:none}
 #hud .row{display:flex;align-items:center;gap:6px;margin-top:4px}
 #hud .top{justify-content:space-between;font-weight:800;font-size:15px;margin:0 0 4px}
-#hud .lb{width:30px;flex:none}
+#hud .lb{width:54px;flex:none}
 #hud .bar{flex:1;height:9px;background:#4a4352;border-radius:5px;overflow:hidden;display:block}
 #hud .bar b{display:block;height:100%;width:100%;border-radius:5px;transition:width .2s}
 #stam{background:#f4c430}

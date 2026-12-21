@@ -556,7 +556,7 @@ function toast(text, cls = '') {
 function setTask(t) { $('task').textContent = t; }
 function changeMood(d, why) {
   S.mood = clamp(S.mood + d, 0, 100);
-  if (why) toast(`${why}　心情 ${d > 0 ? '+' : ''}${d}`, d > 0 ? 'good' : 'bad');
+  if (why) toast(`${why}　她的心情 ${d > 0 ? '+' : ''}${d}`, d > 0 ? 'good' : 'bad');
 }
 function addBags(n, why) {
   S.bags = Math.max(0, S.bags + n); S.maxBags = Math.max(S.maxBags, S.bags);
