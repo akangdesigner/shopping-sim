@@ -225,13 +225,19 @@ const SHOP_INFO = {
   drink: { names: ['五十難', '可不渴'], glow: '#a8e59b', wall: '#dfe6d8', floor: 'tile' },
   tech: { names: ['燦昆蟲', '水果手機行'], glow: '#b9c4ff', wall: '#e6e7ea', floor: 'tile' },
   book: { names: ['誠實品', '金石糖'], glow: '#ffd9a0', wall: '#e4d6c3', floor: 'wood' },
-  glass: { names: ['寶島眼淚', '小林看不見'], glow: '#ffffff', wall: '#ececec', floor: 'tile' },
+  claw: { names: ['夾不到', '夾到哭'], glow: '#ff9dd6', wall: '#e9dcf2', floor: 'tile' },
   bed: { names: ['宜家家居然', '席夢失'], glow: '#dcc2ff', wall: '#ebe4ee', floor: 'wood' },
 };
 const LOGO_NAMES = ['屈原氏', '寶鴨', '康是沒', '絲芙蘿蔔', '阿迪不達', '耐操', '新百不倫', '勃肯雞', '優衣褲', '無印涼品', '古遲到', 'NEET', '五十難', '可不渴', '燦昆蟲', '水果手機行', '誠實品', '金石糖', '寶島眼淚', '小林看不見', '宜家家居然', '席夢失', '香奶奶', '雅詩蘭呆'];
 const logoCache = {};
 function logoMat(name) { // 招牌圖（logos/00.jpg～23.jpg），3:1
-  const i = LOGO_NAMES.indexOf(name); if (i < 0) return null;
+  const i = LOGO_NAMES.indexOf(name);
+  if (i < 0 && SHOP_INFO.claw.names.includes(name)) return logoCache[name] ??= new THREE.MeshBasicMaterial({ toneMapped: false, map: canvasTex(960, 320, (g, w, h) => {
+    g.fillStyle = '#ff5c93'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffd23f'; for (let k = 0; k < 24; k++) for (const y of [20, h - 20]) { g.beginPath(); g.arc(20 + k * 40, y, 8, 0, 7); g.fill(); }
+    g.textBaseline = 'middle'; g.textAlign = 'left'; g.font = '900 200px "PingFang TC","Noto Sans TC",sans-serif'; g.lineJoin = 'round'; g.lineWidth = 26; g.strokeStyle = '#4a1430'; g.strokeText(name, 60, h / 2 + 8); g.fillStyle = '#fff'; g.fillText(name, 60, h / 2 + 8);
+    g.font = '170px sans-serif'; g.fillText('🧸', 710, h / 2 + 10);
+  }) });
+  if (i < 0) return null;
   if (!logoCache[name]) {
     const t = new THREE.TextureLoader().load(`logos/${String(i).padStart(2, '0')}.jpg`);
     t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
@@ -241,8 +247,8 @@ function logoMat(name) { // 招牌圖（logos/00.jpg～23.jpg），3:1
 }
 const LIP_BRANDS = ['香奶奶', '雅詩蘭呆', '媚比您', '迪奧特曼'];
 const LAYOUT = {
-  '-1': ['beauty', 'drink', 'shoes', 'tech', 'clothes', 'book', 'beauty', 'bed', 'shoes', 'glass', 'clothes'],
-  '1': ['clothes', 'glass', 'beauty', 'shoes', 'drink', 'clothes', 'book', 'shoes', 'tech', 'beauty', 'bed'],
+  '-1': ['beauty', 'drink', 'shoes', 'tech', 'clothes', 'book', 'beauty', 'bed', 'shoes', 'claw', 'clothes'],
+  '1': ['clothes', 'beauty', 'claw', 'shoes', 'drink', 'clothes', 'book', 'shoes', 'tech', 'beauty', 'bed'],
 };
 const ENTERABLE = new Set(['beauty', 'shoes', 'clothes']);
 const shops = [];
@@ -299,6 +305,119 @@ function makeBench(x, z, yaw) { // 椅子面向 yaw
   g.position.set(x, 0, z); g.rotation.y = yaw;
   curParent.add(g);
   benches.push({ pos: V(x, 0, z), yaw });
+}
+
+// ---------- 夾娃娃機的零件 ----------
+const CLAW = { hx: 0.85, hz: 0.6, r: 0.125, base: 0.95, top: 1.42, cx: -0.35, cz: 0.1 }; // 檯面半寬、娃娃半徑、檯面高；左前角是洞口
+const TOY_KINDS = ['熊', '豬', '兔子', '鴨子', '青蛙'];
+const TOY_COLORS = [['粉紅', '#ff9dbb'], ['黃色', '#ffd84d'], ['藍色', '#7cb8f0'], ['綠色', '#86cf7a'], ['紫色', '#b79af0']];
+const toyUnit = new THREE.SphereGeometry(1, 12, 8);
+const toyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
+function toyGeo(kind) { // 一隻娃娃合成一個網格；c＝0 用娃娃自己的顏色
+  const P1 = [[0, -0.045, 0, 0.1, 0.085, 0.085, 0], [0, 0.055, 0.01, 0.088, 0.08, 0.08, 0]];
+  const eye = y => [-1, 1].map(e => [e * 0.035, y, 0.083, 0.012, 0.014, 0.008, '#1c1614']);
+  const feet = [-1, 1].map(e => [e * 0.055, -0.1, 0.055, 0.035, 0.03, 0.04, 0]), paws = [-1, 1].map(e => [e * 0.098, -0.02, 0.03, 0.028, 0.042, 0.028, 0]);
+  if (kind === 0) P1.push(...eye(0.07), [0, 0.035, 0.083, 0.034, 0.026, 0.022, '#fff6e6'], [0, 0.044, 0.104, 0.011, 0.009, 0.007, '#1c1614'], ...[-1, 1].map(e => [e * 0.065, 0.125, 0, 0.032, 0.032, 0.018, 0]));
+  if (kind === 1) P1.push(...eye(0.075), [0, 0.042, 0.09, 0.034, 0.025, 0.02, '#ff7fa0'], ...[-1, 1].map(e => [e * 0.012, 0.042, 0.109, 0.006, 0.009, 0.004, '#8a3048']), ...[-1, 1].map(e => [e * 0.055, 0.125, 0.02, 0.026, 0.034, 0.014, 0]));
+  if (kind === 2) P1.push(...eye(0.065), [0, 0.04, 0.09, 0.011, 0.009, 0.007, '#ff7fa0'], ...[-1, 1].map(e => [e * 0.038, 0.175, -0.01, 0.022, 0.075, 0.016, 0]), ...[-1, 1].map(e => [e * 0.038, 0.175, 0.004, 0.011, 0.055, 0.008, '#fff0f0']));
+  if (kind === 3) P1.push(...eye(0.08), [0, 0.045, 0.1, 0.045, 0.014, 0.034, '#ff9a2e'], [0, 0.14, 0, 0.012, 0.028, 0.012, 0]);
+  if (kind === 4) P1.push(...[-1, 1].map(e => [e * 0.048, 0.125, 0.035, 0.032, 0.032, 0.03, 0]), ...[-1, 1].map(e => [e * 0.048, 0.13, 0.06, 0.016, 0.018, 0.012, '#1c1614']), [0, 0.03, 0.086, 0.045, 0.006, 0.006, '#2f5a2a']);
+  P1.push(...feet, ...paws);
+  return (colorHex => {
+    const base = new THREE.Color(colorHex), c = new THREE.Color(), pos = [], nor = [], col = [], idx = [], p = toyUnit.attributes.position, n = toyUnit.attributes.normal, v = new THREE.Vector3();
+    for (const [x, y, z, sx, sy, sz, cc] of P1) {
+      const o = pos.length / 3; c.copy(cc ? new THREE.Color(cc) : base);
+      for (let k = 0; k < p.count; k++) {
+        pos.push(p.getX(k) * sx + x, p.getY(k) * sy + y, p.getZ(k) * sz + z);
+        v.set(n.getX(k) / sx, n.getY(k) / sy, n.getZ(k) / sz).normalize(); nor.push(v.x, v.y, v.z); col.push(c.r, c.g, c.b);
+      }
+      for (let k = 0; k < toyUnit.index.count; k++) idx.push(toyUnit.index.getX(k) + o);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+    return g;
+  });
+}
+const toyGeoCache = {};
+const toyGeoOf = (k, c) => toyGeoCache[`${k}|${c}`] ??= toyGeo(k)(TOY_COLORS[c][1]);
+function clawCabinet(g, color, lite) { // g 的 +z 朝玩家、+x 是玩家的右手邊
+  const W = CLAW.hx * 2 + 0.12, D = CLAW.hz * 2 + 0.12, H0 = CLAW.base, H1 = H0 + CLAW.top + 0.12, m = mat(color, 0.4);
+  box(W, H0 - 0.02, D - 0.1, m, 0, (H0 - 0.02) / 2, -0.05, g); box(W + 0.04, 0.42, D + 0.04, m, 0, H1 + 0.21, 0, g);
+  const sg = mesh(new THREE.PlaneGeometry(W - 0.1, 0.34), clawSign, 0, H1 + 0.21, D / 2 + 0.03, g, false); sg.receiveShadow = false;
+  for (const a of [-1, 1]) for (const b of [-1, 1]) box(0.05, H1 - H0, 0.05, m, a * (W / 2 - 0.025), (H0 + H1) / 2, b * (D / 2 - 0.025), g);
+  mesh(new THREE.PlaneGeometry(W, H1 - H0), clawBack, 0, (H0 + H1) / 2, -D / 2 + 0.01, g, false);
+  mesh(new THREE.BoxGeometry(W - 0.1, 0.03, 0.05), lampMat, 0, H1 - 0.03, D / 2 - 0.08, g, false);
+  const gl = mesh(new THREE.PlaneGeometry(W - 0.1, H1 - H0), GLASS, 0, (H0 + H1) / 2, D / 2, g, false); gl.receiveShadow = false;
+  // 搖桿檯
+  box(W, 0.1, 0.26, '#2b2b30', 0, H0 - 0.08, D / 2 + 0.06, g); cyl(0.012, 0.012, 0.13, CHROME(), -0.25, H0 + 0.03, D / 2 + 0.08, g, 8); cyl(0.032, 0.032, 0.05, mat('#e5383b', 0.3), -0.25, H0 + 0.1, D / 2 + 0.08, g, 14); cyl(0.045, 0.045, 0.03, mat('#ffd23f', 0.3), 0.2, H0 - 0.02, D / 2 + 0.08, g, 18);
+  box(0.42, 0.32, 0.02, '#1b1b1f', -0.55, 0.38, D / 2 - 0.09, g); // 取物口
+  if (lite) { // 旁邊的機台：娃娃用同一批畫
+    const n = 22, im = new THREE.InstancedMesh(toyGeoOf(lite % 5, (lite * 2) % 5), toyMat, n), o = new THREE.Object3D();
+    for (let k = 0; k < n; k++) { o.position.set(-0.7 + (k % 7) * 0.235 + rand(-0.03, 0.03), H0 + 0.13 + (k > 13 ? rand(0, 0.12) : 0), -0.45 + Math.floor(k / 7) * 0.3 + rand(-0.03, 0.03)); o.rotation.set(rand(-0.5, 0.5), rand(-0.9, 0.9), rand(-0.5, 0.5)); o.updateMatrix(); im.setMatrixAt(k, o.matrix); }
+    g.add(im);
+  }
+}
+const clawSign = new THREE.MeshBasicMaterial({ toneMapped: false, map: canvasTex(768, 150, (g, w, h) => {
+  g.fillStyle = '#fff3c4'; g.fillRect(0, 0, w, h); g.fillStyle = '#e5383b'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '900 78px "PingFang TC","Noto Sans TC",sans-serif'; g.fillText('保證夾不到', w / 2, h / 2 + 4);
+}) });
+const clawBack = new THREE.MeshBasicMaterial({ map: canvasTex(256, 220, (g, w, h) => {
+  const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#5a3d8c'); q.addColorStop(1, '#c95f97'); g.fillStyle = q; g.fillRect(0, 0, w, h);
+  g.fillStyle = 'rgba(255,255,255,.28)'; for (let k = 0; k < 26; k++) { g.beginPath(); g.arc((k * 67) % w, (k * 41) % h, 2 + k % 4, 0, 7); g.fill(); }
+}) });
+function makeClawGame(g) { // 真的可以玩的那一台
+  clawCabinet(g, '#ff7fa8');
+  const y0 = CLAW.base, { hx, hz, cx, cz, top } = CLAW;
+  // 檯面分兩塊，左前角空出洞口
+  box(hx * 2, 0.02, cz + hz, '#f6e9f0', 0, y0 - 0.01, (cz - hz) / 2, g); box(hx - cx, 0.02, hz - cz, '#f6e9f0', (hx + cx) / 2, y0 - 0.01, (hz + cz) / 2, g);
+  box(cx + hx, 0.02, hz - cz, '#17141c', (cx - hx) / 2, y0 - 0.015, (hz + cz) / 2, g);
+  const lip = new THREE.MeshStandardMaterial({ color: '#bfe6ff', transparent: true, opacity: 0.4, depthWrite: false });
+  mesh(new THREE.BoxGeometry(0.02, 0.2, hz - cz), lip, cx, y0 + 0.1, (hz + cz) / 2, g, false); mesh(new THREE.BoxGeometry(cx + hx, 0.2, 0.02), lip, (cx - hx) / 2, y0 + 0.1, cz, g, false);
+  const in_ = new THREE.Group(); in_.position.y = y0; g.add(in_);
+  const rail = box(hx * 2, 0.04, 0.05, CHROME(), 0, top - 0.02, 0, in_), car = box(0.2, 0.09, 0.2, '#e9e9ee', 0, top - 0.07, 0, in_);
+  const cable = cyl(0.008, 0.008, 1, FRAME, 0, 0, 0, in_, 6); cable.castShadow = false;
+  const claw = new THREE.Group(); in_.add(claw); cyl(0.05, 0.065, 0.09, CHROME(), 0, 0.17, 0, claw, 18);
+  const fingers = [0, 1, 2].map(k => {
+    const a = new THREE.Group(); a.rotation.y = k * Math.PI * 2 / 3 + 0.5; claw.add(a);
+    const f = new THREE.Group(); f.position.set(0, 0.14, 0.045); a.add(f);
+    const u = box(0.028, 0.16, 0.014, CHROME(), 0, -0.07, 0.035, f); u.rotation.x = -0.5;
+    const l = box(0.028, 0.13, 0.014, CHROME(), 0, -0.19, 0.04, f); l.rotation.x = 0.5; return f;
+  });
+  const ring = mesh(new THREE.RingGeometry(0.075, 0.105, 32), new THREE.MeshBasicMaterial({ color: '#ff2d55', transparent: true, opacity: 0.9, depthTest: false, toneMapped: false }), 0, 0, 0, in_, false); ring.rotation.x = -Math.PI / 2; ring.renderOrder = 5; ring.visible = false;
+  const mark = mesh(new THREE.ConeGeometry(0.05, 0.1, 4), new THREE.MeshBasicMaterial({ color: '#ffe14d', depthTest: false, toneMapped: false }), 0, 0, 0, in_, false); mark.rotation.x = Math.PI; mark.renderOrder = 6; mark.visible = false;
+  const toys = [];
+  for (let k = 0; k < 25; k++) {
+    const kind = k % 5, c = Math.floor(k / 5), m = mesh(toyGeoOf(kind, c), toyMat, 0, 0, 0, in_);
+    m.rotation.set(rand(-0.35, 0.35), rand(-0.7, 0.7), rand(-0.35, 0.35));
+    toys.push({ m, name: `${TOY_COLORS[c][0]}${TOY_KINDS[kind]}`, p: V(rand(-hx, hx) * 0.8, 0.3 + k * 0.05, rand(-hz, 0) * 0.8 + (k % 3 ? 0 : 0.25)), vy: 0, chute: false, gone: false });
+  }
+  const game = { g, in_, rail, car, cable, claw, fingers, ring, mark, toys };
+  for (let k = 0; k < 240; k++) stepToys(game, 1 / 60, true);
+  return game;
+}
+function stepToys(c, dt, settle) { // 娃娃往下掉、互相推開；洞口只收從上面掉進來的
+  const { hx, hz, r, cx, cz } = CLAW, live = c.toys.filter(t => !t.gone && !t.held);
+  for (const t of live) {
+    t.vy -= 9 * dt; t.p.y += t.vy * dt;
+    if (t.chute) { t.p.x = clamp(t.p.x, -hx + r, cx - r); t.p.z = clamp(t.p.z, cz + r, hz - r); continue; }
+    if (t.p.y < r) { t.p.y = r; t.vy = 0; }
+  }
+  for (let a = 0; a < live.length; a++) for (let b = a + 1; b < live.length; b++) {
+    const A = live[a], B2 = live[b]; if (A.chute || B2.chute) continue;
+    let dx = B2.p.x - A.p.x, dy = B2.p.y - A.p.y, dz = B2.p.z - A.p.z; const d = Math.hypot(dx, dy, dz), min = r * 1.8;
+    if (d >= min) continue;
+    if (Math.hypot(dx, dz) < 0.01) dx = 0.01;
+    const k = (min - d) / Math.max(d, 0.02) * 0.3; A.p.x -= dx * k; A.p.z -= dz * k; B2.p.x += dx * k; B2.p.z += dz * k; A.p.y -= dy * k; B2.p.y += dy * k;
+    if (dy > 0.05) B2.vy = Math.max(B2.vy, 0); else if (dy < -0.05) A.vy = Math.max(A.vy, 0);
+  }
+  for (const t of live) if (!t.chute) {
+    t.p.x = clamp(t.p.x, -hx + r, hx - r); t.p.z = clamp(t.p.z, -hz + r, hz - r); t.p.y = Math.max(r, t.p.y);
+    if (t.p.x < cx + r && t.p.z > cz - r) {
+      if (!settle && t.p.x < cx && t.p.z > cz && t.p.y > 0.2) t.chute = true;
+      else if (cx + r - t.p.x < t.p.z - (cz - r)) t.p.x = cx + r; else t.p.z = cz - r;
+    }
+  }
+  for (const t of live) t.m.position.copy(t.p);
 }
 
 function buildShop(side, i, kind) {
@@ -464,6 +583,10 @@ function buildShop(side, i, kind) {
         for (const o of [-1, 1]) { const p = mesh(new THREE.PlaneGeometry(0.46, 0.3), screens[k], ix(4.5) + o * 0.02, 1.14, z, curParent, false); p.rotation.y = o * Math.PI / 2; }
       }
     }
+  } else if (kind === 'claw') {
+    const put = (d, dz) => { const g = new THREE.Group(); g.position.set(ix(d), 0, zc + dz); g.rotation.y = -s * Math.PI / 2; group.add(g); addCollider(ix(d) - 0.72, ix(d) + 0.72, zc + dz - 0.93, zc + dz + 0.93, 2.8); return g; };
+    shop.clawAt = V(ix(6.2), 0, zc); shop.claw = makeClawGame(put(6.2, 0));
+    let n = 1; for (const [d, dz] of [[6.2, -4.6], [6.2, -7], [6.2, 4.6], [6.2, 7], [10.6, -6], [10.6, -3], [10.6, 0], [10.6, 3], [10.6, 6]]) clawCabinet(put(d, dz), ['#7cc7ff', '#ffd23f', '#b79af0', '#7fd6a3'][n % 4], n++);
   } else {
     solid(1.1, 1.05, 4, mat('#4a3d35', 0.45), ix(8.5), 0.525, zc); box(1.2, 0.06, 4.1, mat('#e6ddd2', 0.2), ix(8.5), 1.08, zc);
     for (const dz of [-6, 0, 6]) wallShelf(kind === 'book' ? 'book' : 'goods', ix(11.5), zc + dz, 5, s);
@@ -708,6 +831,7 @@ addEventListener('keydown', e => {
   if (B.on) { if (B.ask && /^Digit[1234]$/.test(e.code)) B.ask.done(+e.code[5] - 1); if (e.code === 'Space') e.preventDefault(); return; }
   if (!e.repeat && S.started && !S.over) {
     if (/^Digit[123]$/.test(e.code)) useCard(+e.code[5] - 1);
+    if (e.code === 'Space') clawQuit();
   }
   if (e.code === 'Space') e.preventDefault();
   if (e.code === 'KeyF' && !e.repeat) doAction();
@@ -733,6 +857,7 @@ const joy = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
 renderer.domElement.addEventListener('pointerdown', e => {
   if (!S.started) return;
   if (e.pointerType === 'mouse' || e.clientX > innerWidth / 2) {
+    if (C.on) return;
     if (look.id === null) startLook(e);
     return;
   }
@@ -757,7 +882,7 @@ $('act').addEventListener('pointerdown', e => { e.stopPropagation(); doAction();
 
 // ================= 隨時能用的動作 =================
 const M = { hand: false, handT: 0, handCD: 0, smile: false, smileT: 0, cramp: 0, phone: false, photoCD: 0, drink: false, held: {} };
-for (const ev of ['pointerdown', 'pointerup', 'pointerleave', 'pointercancel']) $('smile').addEventListener(ev, e => { e.stopPropagation(); M.held.smile = ev === 'pointerdown'; });
+for (const ev of ['pointerdown', 'pointerup', 'pointerleave', 'pointercancel']) $('smile').addEventListener(ev, e => { e.stopPropagation(); M.held.smile = ev === 'pointerdown'; if (M.held.smile) clawQuit(); }); // 夾娃娃時這顆是「不夾了」
 for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('act').addEventListener(ev, () => { M.held.phone = false; });
 
 function dropHand(line) { if (!M.hand) return; M.hand = false; M.handCD = 8; if (line) say(line); }
@@ -805,7 +930,7 @@ function updateMoves(dt) {
   M.handCD -= dt; M.photoCD -= dt; M.cramp -= dt;
   const free = !P.sitting && !P.collapsed;
   // 假笑：撐太久會抽筋
-  const wantSmile = (keys.Space || M.held.smile) && !P.collapsed;
+  const wantSmile = (keys.Space || M.held.smile) && !P.collapsed && !C.on;
   M.smile = !!wantSmile && M.cramp <= 0;
   M.smileT = M.smile ? M.smileT + dt : Math.max(0, M.smileT - dt * 2);
   if (M.smile) S.stamina = Math.max(0, S.stamina - 1.2 * dt);
@@ -822,7 +947,7 @@ function updateMoves(dt) {
     else if (S.bags > 2) dropHand('你袋子一直打到我');
     else if (M.handT > 14) dropHand('你手好多汗');
   }
-  $('smile').textContent = ex && !ex.done ? '打招呼' : '假笑';
+  $('smile').textContent = C.on ? '不夾了' : ex && !ex.done ? '打招呼' : '假笑';
   $('smile').classList.toggle('on', M.smile); $('smile').classList.toggle('call', !!H.look);
   $('act').classList.toggle('on', M.phone); $('act').classList.toggle('call', !!H.photo);
   document.body.classList.toggle('asking', !!asking);
@@ -937,6 +1062,7 @@ function nearestLip() {
 }
 function findAction() {
   if (P.collapsed) return [null];
+  if (C.on) return ['claw', null, C.phase === 'move' ? '下爪' : '…'];
   if (tech && !P.sitting) { const tb = nearTable(); if (G.on) return ['drop', tb, '放']; if (tb) return ['demo', tb, '試玩']; }
   if (P.hiding) return ['unhide', null, '站起來'];
   if (ex && !ex.done && !P.sitting) {
@@ -963,6 +1089,7 @@ function findAction() {
 function doAction() {
   if (!S.started || S.over) return;
   if (actionKind === 'takeLip') { const f = findTask; findTask = null; f.resolve(actionTarget); return; }
+  if (actionKind === 'claw') return clawDrop();
   if (actionKind === 'photo') return takePhoto();
   if (actionKind === 'hand') return toggleHand();
   if (actionKind === 'drink') return drinkIt();
@@ -999,6 +1126,7 @@ function updatePlayer(dt) {
   if (keys.KeyA || keys.ArrowLeft) ix -= 1;
   if (keys.KeyD || keys.ArrowRight) ix += 1;
   ix += joy.x; iy -= joy.y;
+  if (C.on) ix = iy = 0; // 人站著，搖桿拿去控制爪子
   const mag = Math.min(1, Math.hypot(ix, iy));
   const sprint = (keys.ShiftLeft || keys.ShiftRight || joy.far) && S.stamina > 5;
   let moving = false;
@@ -1260,6 +1388,8 @@ function updateHer(dt) {
 }
 
 function decideAtDoor(i) {
+  const cl = [-1, 1].map(s => shopAt(s, i)).find(x => x.kind === 'claw' && !x.visited);
+  if (cl) { cl.visited = true; runShop(cl); return; }
   const ds = [-1, 1].map(s => shopAt(s, i)).find(x => x.kind === 'drink' && !x.visited);
   if (ds) { drinkEvent(ds); return; }
   if ([-1, 1].some(s => shopAt(s, i).kind === 'tech' && !shopAt(s, i).visited)) { // 她在對面看櫥窗，讓你有機會溜進 3C 店
@@ -1302,6 +1432,7 @@ async function runShop(shop) {
   if (shop.kind === 'beauty') { await herWalkTo([...entry, shop.spot]); await beautyEvent(shop); }
   else if (shop.kind === 'clothes') { await herWalkTo([...entry, shop.spot]); await clothesEvent(shop); }
   else if (shop.kind === 'shoes') { const seat = shop.herSeat.pos; await herWalkTo([...entry, V(ix(6.8), 0, seat.z)]); await shoesEvent(shop); }
+  else if (shop.kind === 'claw') { await herWalkTo([...entry, V(ix(5.0), 0, zc + s * 1.55), V(ix(5.7), 0, zc + s * 1.5)]); await clawEvent(shop); }
   if (S.over) return;
   H.yawOverride = null;
   setTask('跟著她');
@@ -1547,6 +1678,95 @@ async function shoesEvent(shop) {
   her.root.position.y = 0; her.legs.forEach(l => l.rotation.x = 0);
   if (Math.random() < 0.5) { say('還是不買好了', 2); await wait(1.5); }
   else { say('買剛剛第一雙', 2); await wait(1.2); addBags(1, '鞋盒給你'); }
+}
+
+// ---------- 夾娃娃店：夾到她要的那隻，或是認輸 ----------
+const C = { on: false, game: null, phase: '', t: 0, x: 0, z: 0, vx: 0, vz: 0, sx: 0, sz: 0, wx: 0, wz: 0, h: 0, open: 1, got: null, target: null, tries: 0, slip: 9, idle: 0, sim: 0, result: null };
+const CLAW_H = 1.0, CLAW_MAX = 7; // 爪子平常的高度；夾滿幾次老闆直接給
+const CLAW_LINES = ['差一點欸', '你剛剛要再過去一點啦', '隔壁那個人一次就夾到了', '你以前不是說你很會', '我朋友她男友都夾得到', '老闆在看你'];
+function clawDrop() { if (!C.on || C.phase !== 'move') return; C.phase = 'down'; C.t = 0; C.tries++; C.idle = 0; S.stamina = Math.max(0, S.stamina - 6); setTask(`夾${C.target.name}（第 ${C.tries} 次）`); }
+function clawPick() { // 爪子正下方那隻；疊在上面的先被夾到
+  const x = C.x + C.sx, z = C.z + C.sz; let best = null, bs = 9;
+  for (const t of C.game.toys) { if (t.gone || t.chute) continue; const d = Math.hypot(t.p.x - x, t.p.z - z), s = d - (t.p.y - CLAW.r) * 0.5; if (d < 0.19 && s < bs) { bs = s; best = t; best.d = d; } }
+  return best;
+}
+function updateClaw(dt) {
+  if (!C.on) return;
+  const g = C.game, { hx, hz, r } = CLAW; C.t += dt;
+  let ix = 0, iz = 0;
+  if (C.phase === 'move') {
+    ix = clamp((keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x, -1, 1);
+    iz = clamp((keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0) + joy.y, -1, 1);
+    C.idle += dt;
+    if (C.idle > 14) S.mood = clamp(S.mood - 1.2 * dt, 0, 100);
+    if (C.idle > 14 && C.idle - dt <= 14) say('你要瞄多久？');
+  }
+  // 天車有慣性，爪子像鐘擺會晃，等它停再下比較準
+  const ox = C.vx, oz = C.vz, k = 1 - Math.exp(-9 * dt);
+  if (C.phase === 'carry') { const f = 1 - Math.exp(-4.5 * dt); C.x += (-0.6 - C.x) * f; C.z += (0.35 - C.z) * f; C.vx = C.vz = 0; }
+  else {
+    C.vx += (ix * 0.75 - C.vx) * k; C.vz += (iz * 0.75 - C.vz) * k;
+    C.x = clamp(C.x + C.vx * dt, -hx + r, hx - r); C.z = clamp(C.z + C.vz * dt, -hz + r, hz - r);
+  }
+  const damp = C.phase === 'down' ? 5 : 1.5;
+  for (const [s, w, a] of [['sx', 'wx', C.vx - ox], ['sz', 'wz', C.vz - oz]]) { C[w] += (-48 * C[s] - damp * C[w]) * dt - a * 0.75; C[s] = clamp(C[s] + C[w] * dt, -0.16, 0.16); }
+  const under = clawPick(), floor = (under ? under.p.y : r) - 0.02;
+  if (C.phase === 'down') {
+    C.h = Math.max(floor, C.h - 1.15 * dt);
+    if (C.h <= floor) {
+      C.phase = 'close'; C.t = 0; C.got = under;
+      const q = under ? 1 - under.d / 0.19 : 0; // 夾得越正越穩
+      C.slip = !under ? 9 : Math.random() < (q > 0.62 ? 0.88 : q * 1.1) ? 9 : rand(0.5, 1.75);
+    }
+  } else if (C.phase === 'close') { C.open = Math.max(C.got ? 0.32 : 0, C.open - 3.4 * dt); if (C.t > 0.4) { C.phase = 'up'; C.t = 0; if (C.got) C.got.held = true; C.sim = 2; } }
+  else if (C.phase === 'up') { C.h = Math.min(CLAW_H, C.h + 1.05 * dt); if (C.h >= CLAW_H) { C.phase = 'carry'; } }
+  else if (C.phase === 'carry') { if (Math.hypot(C.x + 0.6, C.z - 0.35) < 0.03 && C.t > 1.2) { C.phase = 'open'; C.t = 0; if (C.got) C.last = C.got; clawRelease(); } }
+  else if (C.phase === 'open') { C.open = Math.min(1, C.open + 4 * dt); if (C.t > 0.9) { C.phase = 'done'; C.result = g.toys.find(t => t.chute && !t.gone) || 'miss'; } }
+  if ((C.phase === 'up' || C.phase === 'carry') && C.got && C.t > C.slip) { clawRelease(); C.open = 0.55; toast('鬆掉了', 'bad'); }
+  if (C.got && C.got.held) { C.got.p.set(C.x + C.sx, C.h - 0.0, C.z + C.sz); C.got.m.position.copy(C.got.p); }
+  if (C.sim > 0) { C.sim -= dt; stepToys(g, Math.min(dt, 1 / 40)); }
+  // 畫面
+  const bx = C.x + C.sx, bz = C.z + C.sz, topY = CLAW.top - 0.1, y = C.h;
+  g.rail.position.z = C.z; g.car.position.set(C.x, CLAW.top - 0.07, C.z);
+  g.claw.position.set(bx, y, bz); g.claw.rotation.set(C.sz * -1.2, 0, C.sx * 1.2);
+  const a = V(C.x, topY, C.z), b = V(bx, y + 0.21, bz), len = a.distanceTo(b); g.cable.position.copy(a).add(b).multiplyScalar(0.5); g.cable.scale.y = len; g.cable.quaternion.setFromUnitVectors(V(0, 1, 0), a.sub(b).normalize());
+  g.fingers.forEach(f => { f.rotation.x = -0.5 * C.open + 0.12; });
+  g.ring.visible = C.phase === 'move' || C.phase === 'down'; g.ring.position.set(bx, under ? under.p.y + 0.1 : 0.02, bz);
+  g.ring.material.color.set(under === C.target ? '#35e07a' : '#ff2d55');
+  const tm = C.target; g.mark.visible = !tm.gone && !tm.held && !tm.chute; g.mark.position.set(tm.p.x, tm.p.y + 0.28 + Math.sin(S.t * 6) * 0.02, tm.p.z); g.mark.rotation.y = S.t * 2;
+}
+function clawRelease() { if (C.got) { C.got.held = false; C.got.vy = 0; C.got = null; } C.sim = 2; }
+function clawQuit() { if (C.on && C.phase === 'move') { C.phase = 'quit'; C.result = 'quit'; } }
+async function clawEvent(shop) {
+  const s = shop.side, w = (lx, lz) => V(shop.clawAt.x - s * lz, 0, shop.clawAt.z + s * lx), face = () => Math.atan2(shop.clawAt.x - H.pos.x, shop.clawAt.z - H.pos.z);
+  H.yawOverride = face(); say('欸我要夾娃娃', 2.4);
+  await wait(0.8); await waitPlayerNear(5.5, shop.name); if (S.over) return;
+  const g = shop.claw, reach = g.toys.filter(t => Math.abs(t.p.x) < 0.68 && Math.abs(t.p.z) < 0.47).sort((a, b) => a.p.z - b.p.z);
+  P.sitting = null; P.pos.copy(w(-0.35, 1.25)); P.vx = P.vz = 0; P.yaw = s > 0 ? Math.PI / 2 : -Math.PI / 2;
+  Object.assign(C, { on: true, game: g, phase: 'move', x: 0, z: 0.1, vx: 0, vz: 0, sx: 0, sz: 0, wx: 0, wz: 0, h: CLAW_H, open: 1, got: null, tries: 0, idle: 0, sim: 0, result: null });
+  C.target = pick(reach.slice(0, 6)); // 她要的一定在最裡面那排
+  camFocus = 'claw'; say(`我要那隻${C.target.name}`, 3.5); setTask(`夾${C.target.name}，每次體力 -6`);
+  toast(matchMedia('(pointer: coarse)').matches ? '左邊拖曳移動爪子，等它不晃再下爪' : 'WASD 移動爪子，等它不晃再按 F');
+  let line = Math.floor(rand(0, CLAW_LINES.length)), won = false;
+  while (!S.over) {
+    await nextFrame(); if (!C.result) continue;
+    const res = C.result; C.result = null;
+    if (res === 'quit') break;
+    if (res !== 'miss') {
+      res.gone = true; res.m.visible = false;
+      if (res === C.target) { won = true; break; }
+      addBags(1); changeMood(-4, `夾到${res.name}`); say('我又沒有要這隻……先拿著', 2.6);
+    } else { say(CLAW_LINES[line++ % CLAW_LINES.length], 2.2); F.react = 0.25; }
+    if (C.tries >= CLAW_MAX) break;
+    C.phase = 'move'; C.t = 0; C.idle = 0;
+  }
+  if (S.over) return;
+  g.ring.visible = g.mark.visible = false; C.phase = 'end';
+  if (won) { S.stats.right++; S.lastLine = '這台我很熟'; changeMood(C.tries <= 2 ? 22 : 16, `夾到${C.target.name}`); say(C.tries <= 2 ? '欸你也太會！' : '終於！', 2.6); addBags(1); }
+  else if (C.tries >= CLAW_MAX) { C.target.gone = true; C.target.m.visible = false; toast('老闆看不下去，打開櫃子拿給你', 'good'); S.lastLine = '再一次就夾到了'; addBags(1); say('……謝謝老闆', 2.6); }
+  else { S.stats.wrong++; S.lastLine = '那台有問題'; changeMood(-14, '放棄了'); say(C.tries ? '算了，我自己來都比較快' : '你連試都不試喔', 2.8); }
+  await wait(1.6); C.on = false; camFocus = false; if (S.over) return;
+  await wait(0.6);
 }
 
 // ---------- 3C 店：換你想逛，她在門口等 ----------
@@ -1883,6 +2103,9 @@ function updateCamera(dt) {
     const toMe = V(P.pos.x - H.pos.x, 0, P.pos.z - H.pos.z).normalize();
     wantPos = H.pos.clone().addScaledVector(toMe, 3.4).setY(1.9);
     wantLook = H.pos.clone().setY(1.0);
+  } else if (camFocus === 'claw') { // 站在機台前面，從玻璃往裡看
+    const a = C.game.g.position, s = Math.sign(a.x), far = camera.aspect < 1 ? 3.3 : 2.3;
+    wantPos = V(a.x - s * far, 2.5, a.z + s * C.x * 0.3); wantLook = V(a.x, 1.38, a.z + s * C.x * 0.15);
   } else if (camFocus) {
     const toHer = V(H.pos.x - P.pos.x, 0, H.pos.z - P.pos.z).normalize();
     wantPos = P.pos.clone().setY(1.7);
@@ -1961,7 +2184,7 @@ function aliveText() {
 }
 async function endGame(kind) {
   if (S.over) return;
-  closeDemo(); P.hiding = null; $('exTip').classList.add('hide'); $('bubble2').style.display = 'none'; S.over = true; camFocus = false; findTask = null; asking && asking.finish(-1); waits = [];
+  closeDemo(); C.on = false; P.hiding = null; $('exTip').classList.add('hide'); $('bubble2').style.display = 'none'; S.over = true; camFocus = false; findTask = null; asking && asking.finish(-1); waits = [];
   cone.visible = false; $('warn').classList.remove('on');
   if (kind === 'dead') {
     P.collapsed = true; P.sitting = null;
@@ -2208,7 +2431,7 @@ function loop(now) {
   if (S.started && !S.over) {
     S.t += dt;
     const ready = waits.filter(w => w.t <= S.t); waits = waits.filter(w => w.t > S.t); ready.forEach(w => w.r());
-    updateMoves(dt); updateCards(dt); updatePlayer(dt); updateHer(dt); updateTech(); updateEx(dt); updateDemo(dt); updateAsk(dt);
+    updateMoves(dt); updateCards(dt); updatePlayer(dt); updateHer(dt); updateTech(); updateEx(dt); updateDemo(dt); updateClaw(dt); updateAsk(dt);
     if (S.stamina <= 0) endGame('dead');
     else if (S.mood <= 0) startFight();
     else if (S.t >= GAME_SECONDS) endGame('win');
@@ -2234,13 +2457,14 @@ $('go').addEventListener('click', () => {
   $('start').classList.add('hide');
   S.started = true; camYaw = Math.PI;
   say('走吧，今天要逛到打烊喔', 3);
-  // 試玩跳關：?jump=beauty / clothes / shoes
+  // 試玩跳關：?jump=beauty / clothes / shoes / claw
   const jump = new URLSearchParams(location.search).get('jump');
-  const sh = ENTERABLE.has(jump) && shops.find(x => x.kind === jump);
+  const sh = (ENTERABLE.has(jump) || jump === 'claw') && shops.find(x => x.kind === jump);
   const tj = ['tech', 'drink'].includes(jump) && shops.find(x => x.kind === jump);
   if (tj) { H.pos.set(0, 0, tj.zc + 1.5); P.pos.set(0, 0, tj.zc + 6); S.stamina = 40; }
   if (jump === 'ex') { const pz = plants[1].z; H.lastDoor = Math.round((-12 - pz) / SHOP_LEN); H.pos.set(0, 0, pz + 3); P.pos.set(0, 0, pz + 6.5); S.t = 70; addBags(3); }
   if (sh) {
+    sh.visited = true;
     H.lastDoor = sh.i; H.pos.set(sh.side * 2, 0, sh.zc); P.pos.set(0, 0, sh.zc + 4);
     runShop(sh);
   }
@@ -2248,4 +2472,4 @@ $('go').addEventListener('click', () => {
 $('again').addEventListener('click', () => location.reload());
 
 // 測試用：?debug 可以在 console 操作
-if (location.search.includes('debug')) window.DBG = { get tech() { return tech; }, get ex() { return ex; }, plants, doAction, get order() { return order && { ...order, name: drinkName(order.want) }; }, G, B, startFight, F, hand, fx, roadCards, useCard, M, her, takePhoto, toggleHand, S, P, H, shops, runShop, endGame, cam: v => { camYaw = v; } };
+if (location.search.includes('debug')) window.DBG = { C, renderer, get tech() { return tech; }, get ex() { return ex; }, plants, doAction, get order() { return order && { ...order, name: drinkName(order.want) }; }, G, B, startFight, F, hand, fx, roadCards, useCard, M, her, takePhoto, toggleHand, S, P, H, shops, runShop, endGame, cam: v => { camYaw = v; } };
