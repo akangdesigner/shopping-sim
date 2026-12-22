@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { makeHead, toon } from './head.js';
 import { RoomEnvironment } from './lib/RoomEnvironment.js';
 import { RoundedBoxGeometry } from './lib/RoundedBoxGeometry.js';
 
@@ -522,61 +521,53 @@ function shopContaining(p) {
 }
 
 // ================= 角色 =================
-const NEW_FACE = /[?&]face=new/.test(location.search); // 新臉還在比較中，網址加 face=new 才會用
 function makePerson(o) {
   const g = new THREE.Group();
   const root = new THREE.Group(); g.add(root);
-  const real = o.real && NEW_FACE, cloth = c => real ? toon(c) : mat(c, 0.88);
-  if (real) o = { ...o, skin: '#ffd8c4' }; // 新臉的膚色粉一點
-  const skin = real ? toon(o.skin) : mat(o.skin, 0.6), shirt = cloth(o.shirt), pants = cloth(o.pants), hairM = mat(o.hair, 0.5);
+  const skin = mat(o.skin, 0.6), shirt = mat(o.shirt, 0.88), pants = mat(o.pants, 0.88), hairM = mat(o.hair, 0.5);
   const ball = (m, x, y, z, sx, sy, sz, p) => { const b = mesh(capG, m, x, y, z, p); b.scale.set(sx, sy, sz); return b; };
 
-  const lathe = pts => new THREE.LatheGeometry(new THREE.SplineCurve(pts.map(p => new THREE.Vector2(...p))).getPoints(28), 32);
-  const slim = real && o.female; // 有腰身的身體
-  const body = slim ? mesh(lathe([[0.125, -0.27], [0.112, -0.16], [0.118, -0.06], [0.142, 0.08], [0.146, 0.16], [0.125, 0.25], [0.07, 0.3], [0.04, 0.31]]), shirt, 0, 1.2, 0, root)
-    : mesh(new THREE.CapsuleGeometry(o.female ? 0.165 : 0.18, 0.36, 8, 20), shirt, 0, 1.2, 0, root);
+  const body = mesh(new THREE.CapsuleGeometry(o.female ? 0.165 : 0.18, 0.36, 8, 20), shirt, 0, 1.2, 0, root);
   body.scale.set(1.08, 1, 0.72);
-  cyl(slim ? 0.045 : 0.055, slim ? 0.05 : 0.065, slim ? 0.24 : 0.14, skin, 0, slim ? 1.6 : 1.55, 0, root);
+  cyl(0.055, 0.065, 0.14, skin, 0, 1.55, 0, root);
   if (!o.female) ball(pants, 0, 0.93, 0, 0.172, 0.13, 0.13, root);
   const head = new THREE.Group(); head.position.y = 1.74; root.add(head);
-  const rh = real ? makeHead(o) : null, old = new THREE.Group(); head.add(rh ? rh.root : old); // 新臉用真人頭型，舊臉的零件就不掛上去
   const faceSkin = skin.clone(), brows = [], eyes = []; // 臉色要能單獨變紅
-  ball(faceSkin, 0, 0, 0, 0.135, 0.17, 0.15, old);
-  ball(faceSkin, 0, -0.02, 0.15, 0.018, 0.025, 0.02, old);
+  ball(faceSkin, 0, 0, 0, 0.135, 0.17, 0.15, head);
+  ball(faceSkin, 0, -0.02, 0.15, 0.018, 0.025, 0.02, head);
   for (const e of [-1, 1]) {
-    eyes.push(ball(mat('#ffffff', 0.3), e * 0.05, 0.02, 0.128, 0.024, 0.016, 0.014, old));
-    ball(mat('#2b1d16', 0.2), e * 0.05, 0.02, 0.14, 0.012, 0.014, 0.008, old);
-    const br = box(0.045, 0.009, 0.012, hairM, e * 0.05, 0.058, 0.138, old); br.rotation.z = e * 0.06; br.userData.e = e; brows.push(br);
-    ball(skin, e * 0.135, 0, 0, 0.018, 0.032, 0.022, old);
+    eyes.push(ball(mat('#ffffff', 0.3), e * 0.05, 0.02, 0.128, 0.024, 0.016, 0.014, head));
+    ball(mat('#2b1d16', 0.2), e * 0.05, 0.02, 0.14, 0.012, 0.014, 0.008, head);
+    const br = box(0.045, 0.009, 0.012, hairM, e * 0.05, 0.058, 0.138, head); br.rotation.z = e * 0.06; br.userData.e = e; brows.push(br);
+    ball(skin, e * 0.135, 0, 0, 0.018, 0.032, 0.022, head);
   }
-  const mouth = mesh(new THREE.TorusGeometry(0.034, 0.0075, 8, 18, Math.PI), mat(o.female ? '#b9434f' : '#a8685c', 0.5), 0, -0.078, 0.137, old, false);
+  const mouth = mesh(new THREE.TorusGeometry(0.034, 0.0075, 8, 18, Math.PI), mat(o.female ? '#b9434f' : '#a8685c', 0.5), 0, -0.078, 0.137, head, false);
   mouth.scale.y = -0.4; // 負＝微笑，正＝嘴角往下
   let skirt = null;
   if (o.female) {
-    ball(hairM, 0, 0.045, -0.035, 0.158, 0.165, 0.155, old);
-    const back = mesh(new THREE.CapsuleGeometry(0.115, 0.28, 6, 16), hairM, 0, -0.15, -0.1, old); back.scale.set(1.2, 1, 0.55);
-    for (const e of [-1, 1]) { const l = mesh(new THREE.CapsuleGeometry(0.028, 0.26, 4, 10), hairM, e * 0.135, -0.08, 0.035, old); l.rotation.z = e * 0.05; }
-    const fr = ball(hairM, 0.03, 0.115, 0.085, 0.115, 0.05, 0.07, old); fr.rotation.z = -0.2;
-    skirt = mesh(slim ? lathe([[0.24, -0.23], [0.262, -0.235], [0.25, -0.2], [0.205, 0.0], [0.165, 0.15], [0.122, 0.27]]) : new THREE.CylinderGeometry(0.17, 0.3, 0.48, 28), pants, 0, 0.8, 0, root); skirt.scale.z = 0.8;
+    ball(hairM, 0, 0.045, -0.035, 0.158, 0.165, 0.155, head);
+    const back = mesh(new THREE.CapsuleGeometry(0.115, 0.28, 6, 16), hairM, 0, -0.15, -0.1, head); back.scale.set(1.2, 1, 0.55);
+    for (const e of [-1, 1]) { const l = mesh(new THREE.CapsuleGeometry(0.028, 0.26, 4, 10), hairM, e * 0.135, -0.08, 0.035, head); l.rotation.z = e * 0.05; }
+    const fr = ball(hairM, 0.03, 0.115, 0.085, 0.115, 0.05, 0.07, head); fr.rotation.z = -0.2;
+    skirt = mesh(new THREE.CylinderGeometry(0.17, 0.3, 0.48, 28), pants, 0, 0.8, 0, root); skirt.scale.z = 0.8;
   } else {
-    ball(hairM, 0, 0.065, -0.025, 0.148, 0.135, 0.152, old);
-    const fr = ball(hairM, 0.02, 0.135, 0.07, 0.115, 0.045, 0.08, old); fr.rotation.z = -0.12;
+    ball(hairM, 0, 0.065, -0.025, 0.148, 0.135, 0.152, head);
+    const fr = ball(hairM, 0.02, 0.135, 0.07, 0.115, 0.045, 0.08, head); fr.rotation.z = -0.12;
   }
   const legs = [], arms = [], sleeves = [];
   for (const sx of [-1, 1]) {
     const lp = new THREE.Group(); lp.position.set(sx * 0.095, 0.85, 0); root.add(lp);
-    mesh(slim ? lathe([[0.03, -0.42], [0.034, -0.32], [0.047, -0.14], [0.043, 0.0], [0.058, 0.16], [0.07, 0.36]]) : new THREE.CapsuleGeometry(o.female ? 0.06 : 0.082, 0.62, 6, 14), o.female ? skin : pants, 0, -0.4, 0, lp);
-    box(slim ? 0.08 : 0.1, 0.03, slim ? 0.22 : 0.27, '#eeeae3', 0, -0.835, 0.045, lp);
-    ball(mat(o.shoe || '#3a3436', 0.5), 0, -0.79, 0.05, slim ? 0.042 : 0.055, 0.05, slim ? 0.105 : 0.13, lp);
+    mesh(new THREE.CapsuleGeometry(o.female ? 0.06 : 0.082, 0.62, 6, 14), o.female ? skin : pants, 0, -0.4, 0, lp);
+    box(0.1, 0.03, 0.27, '#eeeae3', 0, -0.835, 0.045, lp);
+    ball(mat(o.shoe || '#3a3436', 0.5), 0, -0.79, 0.05, 0.055, 0.05, 0.13, lp);
     legs.push(lp);
-    const ap = new THREE.Group(); ap.position.set(sx * (slim ? 0.168 : o.female ? 0.215 : 0.24), 1.42, 0);  root.add(ap);
-    sleeves.push(mesh(slim ? lathe([[0.03, -0.505], [0.046, -0.5], [0.038, -0.4], [0.044, -0.2], [0.05, -0.02], [0.036, 0.035], [0.0, 0.05]]) : new THREE.CapsuleGeometry(0.056, 0.42, 6, 14), shirt, 0, slim ? 0 : -0.23, 0, ap));
-    if (slim) sleeves[sleeves.length - 1].rotation.z = sx * 0.07;
-    ball(skin, slim ? sx * 0.035 : 0, -0.55, 0, slim ? 0.03 : 0.045, slim ? 0.058 : 0.065, slim ? 0.036 : 0.035, ap);
+    const ap = new THREE.Group(); ap.position.set(sx * (o.female ? 0.215 : 0.24), 1.42, 0); root.add(ap);
+    sleeves.push(mesh(new THREE.CapsuleGeometry(0.056, 0.42, 6, 14), shirt, 0, -0.23, 0, ap));
+    ball(skin, 0, -0.56, 0, 0.045, 0.065, 0.035, ap);
     arms.push(ap);
   }
   scene.add(g);
-  return { g, root, head, legs, arms, body, skirt, sleeves, face: rh ? { set: rh.set, skin: rh.skin, base: rh.base, mouth, brows, eyes } : { mouth, brows, eyes, skin: faceSkin, base: faceSkin.color.clone() }, phase: 0 };
+  return { g, root, head, legs, arms, body, skirt, sleeves, face: { mouth, brows, eyes, skin: faceSkin, base: faceSkin.color.clone() }, phase: 0 };
 }
 function animWalk(p, speed, dt) {
   p.phase += speed * dt * 3.2;
@@ -616,7 +607,7 @@ function renderBags() {
 }
 
 // 她
-const her = makePerson({ shirt: '#ff8fab', pants: '#fff1c9', skin: '#f6d0b0', hair: '#4a2a1c', female: true, real: true });
+const her = makePerson({ shirt: '#ff8fab', pants: '#fff1c9', skin: '#f6d0b0', hair: '#4a2a1c', female: true });
 const H = { pos: V(0, 0, -5), yaw: Math.PI, dir: -1, speed: 0, state: 'walk', timer: 0, path: null, pathDone: null, lastDoor: -1, sinceEnter: 1, look: null, lookT: rand(9, 14), qT: rand(22, 30), yawOverride: null, waitFor: 0 };
 const lipsticks = [];
 for (const k of [0, 1]) {
@@ -1142,7 +1133,6 @@ const angrySkin = new THREE.Color('#e0533f');
 const vein = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, toneMapped: false, map: canvasTex(128, 128, g => { g.font = '100px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('💢', 64, 70); }) }));
 vein.scale.set(0.24, 0.24, 1); vein.position.set(0.17, 0.2, 0.02); vein.visible = false; her.head.add(vein);
 function setFace(f, v) {
-  if (f.set) { f.set(v); f.skin.color.copy(f.base).lerp(angrySkin, clamp((v - 0.55) / 0.45, 0, 1) * 0.45); return; }
   const mad = clamp((v - 0.35) / 0.5, 0, 1);
   f.mouth.scale.y = clamp((v - 0.42) * 2.4, -1, 1);                 // 笑 → 一直線 → 嘴角往下
   f.mouth.scale.x = 1.15 - mad * 0.3;
@@ -1446,7 +1436,7 @@ async function clothesEvent(shop) {
 const OUTFITS = [['#9b7fd1', '#2f2f3a'], ['#ffffff', '#7ec8e3'], ['#f4c430', '#3a5a8a'], ['#6dbb7a', '#fff1c9'], ['#e85d3f', '#222222'], ['#7ec8e3', '#ffffff'], ['#222222', '#e85d3f']];
 const HER_LOOK = ['#ff8fab', '#fff1c9'];
 function dressHer([top, bottom]) {
-  const wear = NEW_FACE ? toon : mat, a = wear(top); her.body.material = a; her.sleeves.forEach(m => m.material = a); her.skirt.material = wear(bottom);
+  her.body.material = mat(top); her.sleeves.forEach(m => m.material = mat(top)); her.skirt.material = mat(bottom);
 }
 async function shakeCurtain(c, sec) {
   let t = 0;
@@ -2085,7 +2075,7 @@ vs.background = canvasTex(1024, 512, (g, w, h) => { // 斜切兩色＋放射線
 });
 const vsCam = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
 const vsMe = makePerson({ shirt: '#5b7fb5', pants: '#3a3f55', skin: '#f2c7a0', hair: '#222' });
-const vsHer = makePerson({ shirt: '#ff8fab', pants: '#fff1c9', skin: '#f6d0b0', hair: '#4a2a1c', female: true, real: true });
+const vsHer = makePerson({ shirt: '#ff8fab', pants: '#fff1c9', skin: '#f6d0b0', hair: '#4a2a1c', female: true });
 vs.add(vsMe.g, vsHer.g, new THREE.HemisphereLight('#ffffff', '#c9b8b0', 1.1));
 { const l = new THREE.DirectionalLight('#fff', 1.6); l.position.set(0, 4, 5); vs.add(l); }
 const vsVein = vein.clone(); vsVein.visible = true; vsHer.head.add(vsVein);
