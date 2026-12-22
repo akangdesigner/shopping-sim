@@ -2110,7 +2110,7 @@ let preachFrame = null;
 function loadPreach() { // 一開吵就先在背景載好，選了才能瞬間切過去
   const f = preachFrame = document.createElement('iframe');
   f.allow = 'autoplay; encrypted-media; fullscreen'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin';
-  f.src = `https://www.youtube-nocookie.com/embed/${PREACH}?enablejsapi=1&playsinline=1&rel=0&origin=${encodeURIComponent(location.origin)}`;
+  f.src = `https://www.youtube-nocookie.com/embed/${PREACH}?enablejsapi=1&playsinline=1&rel=0&start=8&origin=${encodeURIComponent(location.origin)}`;
   $('preachBox').replaceChildren(f); $('preach').className = 'pre';
 }
 function dropPreach() { $('preach').className = 'hide'; $('preachBox').replaceChildren(); preachFrame = null; }
