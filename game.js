@@ -657,12 +657,27 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyF') M.held.phone = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
-const look = { id: null, x: 0, hold: 0 }; // 轉視角：滑鼠拖曳／手機右半邊滑動
+const look = { id: null, ox: 0, x: 0, hold: 0 }; // 轉視角圓圈：往左右推就轉，推越多轉越快
+function startLook(e) {
+  const el = $('look'), b = el.getBoundingClientRect(), hx = b.left + b.width / 2, hy = b.top + b.height / 2;
+  const home = !isPhone && b.width && Math.hypot(e.clientX - hx, e.clientY - hy) < 75; // 直接按在圓圈上就不搬動它
+  look.id = e.pointerId; look.ox = home ? hx : e.clientX;
+  if (!home) { el.style.left = e.clientX + 'px'; el.style.top = e.clientY + 'px'; el.style.bottom = 'auto'; }
+  el.classList.add('on'); moveLook(e);
+}
+function moveLook(e) {
+  const dx = clamp(e.clientX - look.ox, -44, 44); look.x = dx / 44;
+  $('lookKnob').style.transform = `translateX(${dx}px)`;
+}
+function endLook() {
+  look.id = null; look.x = 0; $('lookKnob').style.transform = '';
+  const el = $('look'); el.classList.remove('on'); el.style.left = el.style.top = el.style.bottom = '';
+}
 const joy = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
 renderer.domElement.addEventListener('pointerdown', e => {
   if (!S.started) return;
   if (e.pointerType === 'mouse' || e.clientX > innerWidth / 2) {
-    if (look.id === null) { look.id = e.pointerId; look.x = e.clientX; }
+    if (look.id === null) startLook(e);
     return;
   }
   if (joy.id !== null) return;
@@ -671,7 +686,7 @@ renderer.domElement.addEventListener('pointerdown', e => {
   $('knob').style.transform = '';
 });
 addEventListener('pointermove', e => {
-  if (e.pointerId === look.id) { camYaw = wrap(camYaw - (e.clientX - look.x) * (e.pointerType === 'mouse' ? 0.005 : 0.009)); look.x = e.clientX; look.hold = 0.8; return; }
+  if (e.pointerId === look.id) return moveLook(e);
   if (e.pointerId !== joy.id) return;
   let dx = e.clientX - joy.ox, dy = e.clientY - joy.oy;
   const d = Math.hypot(dx, dy), m = 50;
@@ -680,7 +695,7 @@ addEventListener('pointermove', e => {
   joy.x = dx / m; joy.y = dy / m;
   $('knob').style.transform = `translate(${dx}px,${dy}px)`;
 });
-const endJoy = e => { if (e.pointerId === look.id) look.id = null; if (e.pointerId === joy.id) { joy.id = null; joy.x = joy.y = 0; joy.far = false; $('joy').classList.remove('far'); $('joy').style.display = 'none'; } };
+const endJoy = e => { if (e.pointerId === look.id) endLook(); if (e.pointerId === joy.id) { joy.id = null; joy.x = joy.y = 0; joy.far = false; $('joy').classList.remove('far'); $('joy').style.display = 'none'; } };
 addEventListener('pointerup', endJoy); addEventListener('pointercancel', endJoy);
 $('act').addEventListener('pointerdown', e => { e.stopPropagation(); doAction(); });
 
@@ -907,7 +922,8 @@ function doAction() {
 let camYaw = Math.PI;
 const turnTo = (a, b, dt) => wrap(a + wrap(b - a) * (1 - Math.exp(-12 * dt)));
 function updatePlayer(dt) {
-  const q = (keys.KeyQ ? 1 : 0) - (keys.KeyE ? 1 : 0);
+  const push = Math.abs(look.x) < 0.08 ? 0 : look.x;
+  const q = clamp((keys.KeyQ ? 1 : 0) - (keys.KeyE ? 1 : 0) - push * Math.pow(Math.abs(push), 0.4), -1, 1);
   if (q) { camYaw = wrap(camYaw + q * 2.4 * dt); look.hold = 0.8; }
   look.hold -= dt;
   let ix = 0, iy = 0;
@@ -1893,7 +1909,7 @@ async function startFight() {
   B.on = true; B.t = 0; B.waits = []; B.n++; B.ask = null;
   B.you = 100; B.max = B.her = 100 + (B.n - 1) * 25; B.v = 1;
   for (const k in keys) keys[k] = false; M.held.phone = M.held.smile = false;
-  joy.id = look.id = null; joy.x = joy.y = 0; joy.far = false; $('joy').style.display = 'none';
+  joy.id = null; endLook(); joy.x = joy.y = 0; joy.far = false; $('joy').style.display = 'none';
   document.body.classList.add('fighting'); $('vs').classList.remove('hide');
   $('vsLine').className = ''; $('vsLine').textContent = ''; $('vsOpts').innerHTML = ''; $('vsBar').style.width = '0'; vsBars();
   $('vsBig').textContent = 'VS'; $('vsBig').className = 'slam';

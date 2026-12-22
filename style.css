@@ -123,3 +123,15 @@ canvas{display:block}
 #ask.menu { width: min(620px, 96vw); bottom: auto; top: 50%; transform: translate(-50%, -50%); }
 #ask.menu #askOpts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 #ask.menu #askOpts button { font-size: 15px; line-height: 1.35; padding: 10px 8px; }
+
+/* 轉視角圓圈：手機按住右半邊才出現；電腦固定在人物右邊 */
+#look { position: fixed; width: 120px; height: 120px; border-radius: 50%; background: rgba(255,255,255,.25); border: 3px solid rgba(255,255,255,.7); z-index: 8; display: none; transform: translate(-50%, -50%); pointer-events: none; }
+#look.on { display: block; background: rgba(255,255,255,.4); }
+#look::before, #look::after { content: ""; position: absolute; top: 50%; margin-top: -8px; border: 8px solid transparent; }
+#look::before { left: 1px; border-right-color: #fff; border-left-width: 0; }
+#look::after { right: 1px; border-left-color: #fff; border-right-width: 0; }
+#lookKnob { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%; background: rgba(255,255,255,.9); }
+@media (pointer: fine) and (min-width: 900px) {
+  #look { display: block; left: calc(50% + 270px); top: calc(100% - 115px); }
+  #btns { right: auto; left: calc(50% + 350px); bottom: 30px; }
+}
