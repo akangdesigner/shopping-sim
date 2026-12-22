@@ -71,6 +71,7 @@
       <li>路邊的卡片撿起來，<b>往上滑</b>打出</li>
       <li>她氣炸會跟你吵架，<b>2 秒內</b>要回嘴</li>
     </ul>
+    <p id="startCount"></p>
     <button id="go">開始陪逛</button>
     <p class="keys pc">WASD 移動・Shift 衝・滑鼠拖曳或 Q／E 轉視角<br>F 動作・空白鍵假笑</p>
     <p class="keys touch">左邊拖曳走路，推到底是衝・右邊按住左右推轉視角</p>
@@ -79,7 +80,12 @@
 
 <div id="end" class="hide">
   <img id="cardImg" alt="陪逛結局卡">
-  <div class="endBtns"><a id="save" download="陪逛結局.png">存圖</a><button id="again">再陪一次</button></div>
+  <div class="endSide">
+    <b id="endCount"></b>
+    <div id="endList"></div>
+    <p id="endMsg"></p>
+    <div class="endBtns"><button id="share">分享</button><a id="save">存圖</a><button id="again">再陪一次</button></div>
+  </div>
 </div>
 
 <script type="module" src="game.js"></script>

@@ -64,10 +64,19 @@ canvas{display:block}
 #start li::before{content:"・"}
 #go{width:100%;padding:14px;font-size:20px;font-weight:900;border:3px solid #222;border-radius:14px;background:#ff7aa2;color:#fff;font-family:inherit}
 #start .keys{font-size:12px;color:#888;margin-top:12px;line-height:1.6}
-#end{flex-direction:column;gap:12px}
-#cardImg{max-width:min(420px,92vw);max-height:76vh;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.4)}
-.endBtns{display:flex;gap:10px}
-.endBtns a,.endBtns button{padding:12px 22px;font-size:17px;font-weight:900;border:3px solid #222;border-radius:12px;background:#fff;color:#222;text-decoration:none;font-family:inherit}
+#startCount{font-size:14px;font-weight:800;color:#c0395f;margin:-6px 0 10px}#startCount:empty{display:none}
+#end{gap:28px;background:rgba(40,20,40,.72)}
+#cardImg{height:min(82vh,760px);border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+.endSide{width:360px;color:#fff;text-align:center}
+#endCount{font-size:20px;font-weight:900}
+#endList{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0 8px}
+#endList button{height:36px;padding:0 2px;border:0;border-radius:8px;background:rgba(255,255,255,.16);color:#ddd;font:800 12.5px/1.1 inherit;font-family:inherit}
+#endList .has{color:#222}#endList .now{outline:3px solid #fff}
+#endMsg{font-size:14px;font-weight:700;min-height:20px;margin-bottom:10px}
+.endBtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.endBtns a,.endBtns button{padding:11px 0;font-size:17px;font-weight:900;border:3px solid #222;border-radius:12px;background:#fff;color:#222;text-decoration:none;font-family:inherit;text-align:center}
+#share{grid-column:1/3;background:#ff7aa2;color:#fff;font-size:20px}
+@media (orientation:portrait){#end{flex-direction:column;gap:10px;padding:10px}#cardImg{height:auto;max-width:92vw;max-height:calc(100dvh - 352px)}.endSide{width:min(400px,94vw)}#endList{margin:8px 0 6px;gap:5px}#endList button{height:30px}#endMsg{margin-bottom:6px}}
 .endBtns button{background:#ff7aa2;color:#fff}
 
 @media (max-width:700px){#ask{bottom:calc(104px + env(safe-area-inset-bottom))}.asking #btns{display:none}}

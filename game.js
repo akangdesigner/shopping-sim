@@ -1808,7 +1808,7 @@ async function clawEvent(shop) {
   if (S.over) return;
   g.ring.visible = g.mark.visible = false; C.phase = 'end';
   if (won) { S.stats.right++; S.lastLine = '這台我很熟'; changeMood(C.tries <= 2 ? 22 : 16, `夾到${C.target.name}`); say(C.tries <= 2 ? '欸你也太會！' : '終於！', 2.6); addBags(1); }
-  else if (C.tries >= CLAW_MAX) { C.target.gone = true; C.target.m.visible = false; toast('老闆看不下去，打開櫃子拿給你', 'good'); { const b = staff.find(x => x.sh === shop); b.b.userData.say('這隻給你啦', 3); b.cd = 15; } S.lastLine = '再一次就夾到了'; addBags(1); say('……謝謝老闆', 2.6); }
+  else if (C.tries >= CLAW_MAX) { C.target.gone = true; C.target.m.visible = false; S.stats.clawPity = true; toast('老闆看不下去，打開櫃子拿給你', 'good'); { const b = staff.find(x => x.sh === shop); b.b.userData.say('這隻給你啦', 3); b.cd = 15; } S.lastLine = '再一次就夾到了'; addBags(1); say('……謝謝老闆', 2.6); }
   else { S.stats.wrong++; S.lastLine = '那台有問題'; changeMood(-14, '放棄了'); say(C.tries ? '算了，我自己來都比較快' : '你連試都不試喔', 2.8); }
   await wait(1.6); C.on = false; camFocus = false; if (S.over) return;
   await wait(0.6);
@@ -1972,7 +1972,7 @@ async function drinkEvent(shop) {
   if (!o.given) { changeMood(-15, '買太久'); say('算了我不渴了', 2.5); S.stats.wrong++; }
   else if (!o.refused || drinkName(o.got) !== drinkName(o.want)) {
     const bad = o.got.map((v, k) => k).filter(k => o.got[k] !== o.want[k]);
-    if (!bad.length) { changeMood(12, '一字不差'); say('你居然背得起來', 2.8); S.stats.right++; S.lastLine = drinkName(o.want); }
+    if (!bad.length) { changeMood(12, '一字不差'); say('你居然背得起來', 2.8); S.stats.right++; S.lastLine = S.stats.drink = drinkName(o.want); }
     else {
       changeMood(bad.length > 1 ? -16 : -10, '買錯了'); S.stats.wrong++; S.lastLine = '喝起來不是一樣嗎';
       say(`我說${DRINK_SLOTS[bad[0]][o.want[bad[0]]]}，這是${DRINK_SLOTS[bad[0]][o.got[bad[0]]]}`, 3.2);
@@ -2043,6 +2043,7 @@ async function finishEx(how) {
   const e = ex; e.done = ['hi', 'late', 'called', 'stare'].includes(how) ? how : 'pass';
   $('exTip').classList.add('hide');
   const her = (line, d, why) => { H.yawOverride = faceToward(P.pos); say(line, 3); if (d) changeMood(d, why); };
+  if (e.done !== 'pass') { S.stats.ex = true; S.exLine = { hi: '嗨', called: '我沒看到她', stare: '我在看出口', late: '我在綁鞋帶' }[how]; }
   if (how === 'hi') { exSay('欸，好久不見'); S.lastLine = '嗨'; await wait(1.6); her('她誰？', -20, '跟前女友打招呼'); }
   else if (how === 'called') { exSay('欸！是你喔！'); S.lastLine = '我沒看到她'; await wait(1.6); her('你剛剛是假裝沒看到？', -35, '裝沒看到被叫住'); }
   else if (how === 'stare') { exSay('……你看什麼'); S.lastLine = '我在看出口'; await wait(1.6); her('你看她看很久欸', -30, '愣在原地看她'); }
@@ -2445,16 +2446,6 @@ function updateHUD(dt) {
 }
 
 // ================= 結局 =================
-function title() {
-  const st = S.stats;
-  if (st.lipWrong >= 2) return '色號盲';
-  if (st.caught >= 2) return '偷懶慣犯';
-  if (st.lost >= 2) return '跟丟大師';
-  if (S.maxBags >= 6) return '人形衣架';
-  if (st.drops >= 2) return '甩袋高手';
-  if (st.wrong === 0 && st.right >= 3) return '假笑大師';
-  return '下次自己來';
-}
 function aliveText() {
   const m = Math.floor(S.t / GAME_SECONDS * 420);
   return `${Math.floor(m / 60)} 小時 ${m % 60} 分`;
@@ -2475,71 +2466,126 @@ async function endGame(kind) {
     say('好啦，打烊了', 3);
   }
   if (kind !== 'hit') await sleep(2600);
-  const url = drawCard(kind);
-  $('cardImg').src = url; $('save').href = url;
-  $('end').classList.remove('hide');
+  showEnd(kind);
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-function drawCard(kind) {
+// ---------- 稱號與分享卡 ----------
+const GAME_URL = 'https://akangdesigner.github.io/shopping-sim/'; // 換網址只改這裡
+const lay = (p, i, x, z = 0) => p.arms[i].rotation.set(x, 0, z);
+const stand = (p, x, z, ry, face = 0.2) => { p.g.position.set(x, 0, z); p.g.rotation.y = ry; setFace(p.face, face); };
+const tired = p => { setFace(p.face, 0.1); const f = p.face; f.mouth.scale.set(0.95, 0.75, 1); f.mouth.position.y = -0.095; f.brows.forEach(b => { b.rotation.z = b.userData.e * -0.42; b.position.y = 0.066; }); f.eyes.forEach(e => { e.scale.y = 0.011; }); }; // 八字眉
+const poseSit = p => { p.legs.forEach(l => { l.rotation.x = -1.45; }); p.root.position.y = -0.36; };
+const bagAt = (g, k, x, y, z, rz = 0, s = 1) => { const b = new THREE.Group(); paperBag(BAG_COLORS[k % 8], b, k); b.position.set(x, y, z); b.rotation.z = rz; b.scale.setScalar(s); g.add(b); };
+const benchAt = (g, x, z) => { box(1.5, 0.07, 0.42, '#9a6238', x, 0.42, z, g); box(1.5, 0.3, 0.05, '#9a6238', x, 0.78, z - 0.24, g); for (const e of [-1, 1]) box(0.06, 0.4, 0.38, '#2b2b30', x + e * 0.62, 0.2, z, g); };
+// ok：達成條件　quip：卡片上那句　her：她頭上的對話框　pose：擺姿勢
+const TITLES = [
+  { k: 'win', n: '下次自己來', c: '#ffcf3f', hint: '撐到 21:00 打烊', end: 'win', quip: () => '陪她逛了 7 小時，還活著', her: '下週六再來一次',
+    pose(a, b, g) { stand(a, -0.42, 0, 0.15, 0.62); tired(a); a.head.rotation.set(0.25, 0, 0.18); lay(a, 0, 0.05, -0.12); lay(a, 1, 0.05, 0.12); bagAt(a.root, 0, -0.32, 0.62, 0.05); bagAt(a.root, 1, 0.32, 0.62, 0.05); stand(b, 0.46, 0.05, -0.2, 0); lay(b, 0, -2.7, -0.3); lay(b, 1, -2.7, 0.3); } },
+  { k: 'dead', n: '陪逛陣亡', c: '#8d93a8', hint: '把體力走到歸零', end: 'dead', quip: () => `逛了 ${aliveText()}，倒在${S.place2}`, her: '那你先幫我拿一下',
+    pose(a, b, g) { a.g.position.set(0.72, 0.19, 0.5); a.g.rotation.set(0, 0, Math.PI / 2); a.root.rotation.y = 0.35; tired(a); a.face.eyes.forEach(e => { e.scale.y = 0.004; }); lay(a, 0, -0.5, -0.5); lay(a, 1, 0.3, 0.7); stand(b, 0.4, -0.35, -0.25, 0.42); b.head.rotation.x = 0.3; lay(b, 0, -1.25, -0.1); lay(b, 1, 0, 0.35); bagAt(b.root, 2, -0.24, 1.18, 0.62); bagAt(g, 0, -0.72, 0.2, 0.05, 0.05); bagAt(g, 1, -0.4, 0.2, -0.15, -0.05); } },
+  { k: 'lostbf', n: '走失男友', c: '#6fb7e8', hint: '跟丟她兩次，或讓她自己走掉', end: 'mood', ok: s => s.lost >= 2, quip: () => '服務台廣播：請家屬來領回', her: '他自己會找路',
+    pose(a, b, g) { stand(a, -0.42, 0.25, 0.25, 0.75); tired(a); a.head.rotation.x = 0.12; lay(a, 0, -0.95, 0.35); lay(a, 1, -0.95, -0.35); bagAt(a.root, 0, -0.13, 1.05, 0.5, 0.08); bagAt(a.root, 4, 0.15, 1.05, 0.52, -0.08); stand(b, 0.85, -2.6, 2.75, 0.8); b.legs[0].rotation.x = 0.45; b.legs[1].rotation.x = -0.45; lay(b, 0, -0.4); lay(b, 1, 0.4); } },
+  { k: 'hit', n: '該冷靜的人', c: '#d8cfbe', hint: '吵架時選了不該選的', end: 'hit', only: true, quip: () => '動手就輸了，她不會回來了',
+    pose(a, b, g) { b.g.visible = false; benchAt(g, 0, -0.1); stand(a, 0, 0.02, 0.2, 0.7); tired(a); poseSit(a); a.head.rotation.x = 0.4; a.root.rotation.x = 0.1; lay(a, 0, -0.75, 0.3); lay(a, 1, -0.75, -0.3); } },
+  { k: 'ex', n: '前女友還記得他', c: '#f58a5b', hint: '被前女友認出來', ok: s => s.ex, quip: () => `他說：「${S.exLine || '我沒看到她'}」`, her: '她誰？',
+    pose(a, b, g, x) { stand(a, 0, 0.1, -0.1, 0.55); tired(a); a.head.rotation.y = 0.5; lay(a, 0, 0, -0.15); lay(a, 1, -2.5, -0.55); bagAt(a.root, 0, -0.34, 0.62, 0.05); stand(b, 0.72, 0, -0.75, 1); lay(b, 0, -0.9, 0.55); lay(b, 1, -0.9, -0.55); x.g.visible = true; stand(x, -0.85, -0.25, 0.7, 0); lay(x, 0, -2.75, -0.3); lay(x, 1, 0, 0.1); } },
+  { k: 'claw', n: '老闆看不下去', c: '#b48cf2', hint: '夾娃娃夾到老闆出手', ok: s => s.clawPity, quip: () => `夾了 ${CLAW_MAX} 次沒中，老闆直接拿給他`, her: '……謝謝老闆',
+    pose(a, b, g) { const m = new THREE.Group(); clawCabinet(m, '#ff7fae', 1); m.position.set(-0.42, 0, -1.35); m.scale.setScalar(0.86); g.add(m); stand(a, -0.45, 0.35, 0.2, 0.1); lay(a, 0, -1.35, 0.35); lay(a, 1, -1.35, -0.35); const t = mesh(toyGeoOf(2, 0), toyMat, 0, 1.33, 0.56, a.root); t.scale.setScalar(1.9); stand(b, 0.62, 0.25, -0.4, 0.5); lay(b, 0, -0.9, 0.55); lay(b, 1, -0.9, -0.55); } },
+  { k: 'drink', n: '人肉點餐機', c: '#7fd0a0', hint: '她要的飲料一個字都沒買錯', ok: s => s.drink, quip: () => `「${S.stats.drink || '大杯珍珠鮮奶茶半糖少冰'}」一字不差`, her: '你居然背得起來',
+    pose(a, b, g) { const cup = p => { const c = new THREE.Group(); cyl(0.062, 0.047, 0.2, mat('#c69a6b', 0.25), 0, 0, 0, c); cyl(0.065, 0.065, 0.014, mat('#ffffff', 0.4), 0, 0.105, 0, c); cyl(0.009, 0.009, 0.16, mat('#e2574c', 0.5), 0, 0.18, 0, c, 8); c.scale.setScalar(1.7); p.add(c); return c; }; stand(a, -0.4, 0.1, 0.35, 0); lay(a, 0, 0, -0.1); lay(a, 1, -1.5, 0); cup(a.root).position.set(0.24, 1.55, 0.6); stand(b, 0.48, 0, -0.35, 0); lay(b, 0, -1.75, 0.28); lay(b, 1, -1.75, -0.28); } },
+  { k: 'fight', n: '嘴砲冠軍', c: '#ff6b81', hint: '跟她吵架吵贏', ok: s => s.fightWon, quip: () => '跟女友吵架，吵贏了（暫時）', her: '好啦，不跟你吵了',
+    pose(a, b, g) { stand(a, -0.45, 0.1, 0.45, 0); lay(a, 0, -2.95, -0.25); lay(a, 1, -2.95, 0.25); stand(b, 0.5, 0, 0.45, 0.85); b.head.rotation.y = 0.35; lay(b, 0, -0.9, 0.55); lay(b, 1, -0.9, -0.55); } },
+  { k: 'hanger', n: '人形衣架', c: '#5fc9c4', hint: '同時拿 6 個袋子', ok: () => S.maxBags >= 6, quip: () => `身上 ${Math.max(6, S.maxBags)} 個袋子，她兩手空空`, her: '還有一間',
+    pose(a, b, g) { stand(a, -0.35, 0.1, 0.1, 0.7); tired(a); lay(a, 0, 0, -1.42); lay(a, 1, 0, 1.42); [-0.72, -0.48, 0.48, 0.72].forEach((x, k) => bagAt(a.root, k, x, 1.13, 0.06, (k % 2 ? 1 : -1) * 0.05, 0.85)); bagAt(a.root, 4, 0, 1.05, 0.3); bagAt(a.root, 5, 0, 2.08, 0, 0.12, 0.9); bagAt(g, 6, -0.95, 0.2, 0.25, 0.05); bagAt(g, 7, 0.22, 0.2, 0.5, -0.05); stand(b, 0.78, -0.1, -0.35, 0.05); lay(b, 0, -2.3, -0.2); lay(b, 1, 0, 0.35); } },
+  { k: 'lip', n: '色號盲', c: '#ff9ec4', hint: '口紅色號搞錯兩次', ok: s => s.lipWrong >= 2, quip: () => '他說這兩支顏色一樣', her: '哪裡一樣？',
+    pose(a, b, g) { stand(a, -0.45, 0, 0.3, 0.5); tired(a); a.head.rotation.z = 0.2; lay(a, 0, -0.9, -0.75); lay(a, 1, -0.9, 0.75); stand(b, 0.45, 0.15, -0.15, 1); lay(b, 0, -1.55, -0.12); lay(b, 1, -1.55, 0.12); [['#c2183c', -0.25], ['#d0304a', 0.25]].forEach(([c, x]) => { cyl(0.05, 0.05, 0.2, GOLD(), x, 1.52, 0.58, b.root); cyl(0.036, 0.042, 0.16, mat(c, 0.4), x, 1.69, 0.58, b.root); }); } },
+  { k: 'lazy', n: '偷懶慣犯', c: '#ffb35c', hint: '偷坐或滑手機被抓兩次', ok: s => s.caught >= 2, quip: () => `偷懶被抓 ${Math.max(2, S.stats.caught)} 次，還說在看時間`, her: '你又坐下了？',
+    pose(a, b, g) { benchAt(g, -0.3, 0.1); stand(a, -0.4, 0.22, 0.25, 0.1); poseSit(a); a.head.rotation.x = 0.3; lay(a, 0, -1.0, 0.25); lay(a, 1, -1.0, -0.25); box(0.12, 0.21, 0.03, '#222', 0, 1.16, 0.48, a.root).rotation.x = -0.5; bagAt(g, 1, 0.22, 0.65, 0.12, -0.08); stand(b, 0.72, -0.3, -0.7, 1); lay(b, 0, -1.5, 0.1); lay(b, 1, 0, 0.6); b.root.rotation.x = 0.1; } },
+  { k: 'smile', n: '假笑大師', c: '#ffe066', hint: '一整局沒說錯半句話', ok: s => s.wrong === 0 && s.right >= 3, quip: () => '一句話都沒說錯，臉已經僵了', her: '你今天很乖喔',
+    pose(a, b, g) { stand(a, -0.36, 0.25, 0.1, 0); a.face.mouth.scale.set(1.75, -1.9, 1.2); a.face.eyes.forEach(e => { e.scale.y = 0.02; }); lay(a, 0, -2.1, -0.7); lay(a, 1, 0, 0.12); bagAt(a.root, 0, 0.32, 0.62, 0.05); stand(b, 0.45, 0, -0.35, 0.05); lay(b, 0, 0, -0.1); lay(b, 1, -0.3, 0.2); } },
+];
+const SAVE = 'pg-titles';
+const loadTitles = () => { try { return JSON.parse(localStorage.getItem(SAVE)) || []; } catch { return []; } };
+function pickTitle(kind) { // 達成的裡面優先給還沒拿過的
+  const got = loadTitles(), hit = kind === 'hit' ? TITLES.filter(t => t.k === 'hit') : [...TITLES.filter(t => t.ok && t.ok(S.stats)), ...TITLES.filter(t => t.end === kind)];
+  const t = hit.find(x => !got.includes(x.k)) || hit[0], isNew = !got.includes(t.k);
+  if (isNew) { got.push(t.k); try { localStorage.setItem(SAVE, JSON.stringify(got)); } catch { /* 無痕模式存不了就算了 */ } }
+  return { t, isNew, got };
+}
+function drawCard(t, kind) { // 1080×1350：底色 → 3D 擺拍 → 字
   const W = 1080, Hh = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = Hh;
-  const g = cv.getContext('2d');
-  const font = (w, s) => `${w} ${s}px "PingFang TC","Noto Sans TC",sans-serif`;
-  const center = (t, y, f, c) => { g.font = f; g.fillStyle = c; g.textAlign = 'center'; g.fillText(t, W / 2, y); };
-  const st = S.stats;
-  const place = (shopContaining(P.pos) || {}).name || '2F 走廊';
-  if (kind === 'dead') {
-    g.fillStyle = '#2d2a33'; g.fillRect(0, 0, W, Hh);
-    g.fillStyle = '#3b3644'; for (let i = 0; i < 40; i++) g.fillRect(Math.random() * W, Math.random() * Hh, 3, 3);
-    // 墓碑
-    g.fillStyle = '#9a96a3'; g.beginPath();
-    g.moveTo(170, 1180); g.lineTo(170, 420); g.arc(540, 420, 370, Math.PI, 0); g.lineTo(910, 1180); g.closePath(); g.fill();
-    g.fillStyle = '#7e7a88'; g.fillRect(120, 1160, 840, 70);
-    center('R.I.P.', 300, font(900, 80), '#4a4652');
-    center('這裡躺著一位男子', 420, font(900, 56), '#2d2a33');
-    center(`享年 ${aliveText()}`, 510, font(800, 46), '#2d2a33');
-    center(`遺物：提袋 ${S.bags} 個`, 590, font(700, 40), '#3b3644');
-    center(`死因：陪逛`, 650, font(700, 40), '#3b3644');
-    center('最後一句話', 760, font(700, 36), '#4a4652');
-    center(`「${S.lastLine}」`, 830, font(900, 50), '#2d2a33');
-    center(`被抓偷懶 ${st.caught} 次・說錯話 ${st.wrong} 次・跟丟 ${st.lost} 次`, 960, font(700, 30), '#3b3644');
-    center(`稱號：${title()}`, 1060, font(900, 48), '#7a1f35');
-    center('她的最後一句話：「那你先幫我拿一下」', 1300, font(700, 30), '#bdb8c8');
-  } else if (kind === 'hit') {
-    g.fillStyle = '#efe9dc'; g.fillRect(0, 0, W, Hh);
-    center('動手就輸了', 330, font(900, 120), '#3b2f2a');
-    center('她走了，這次不會回來', 480, font(800, 50), '#3b2f2a');
-    center(`撐了 ${aliveText()}`, 600, font(700, 40), '#7a6a5a');
-    center('你最後做的事', 760, font(700, 36), '#7a6a5a');
-    center('看完一部勸世影片', 840, font(900, 54), '#3b2f2a');
-    center('稱號：該冷靜的人', 1010, font(900, 54), '#a8483f');
-    center('遊戲可以重來，現實不行。家暴保護專線 113', 1230, font(700, 34), '#7a6a5a');
-  } else if (kind === 'mood') {
-    g.fillStyle = '#ffe3ea'; g.fillRect(0, 0, W, Hh);
-    center('她先走了', 300, font(900, 110), '#7a1f35');
-    center(`你被留在「${place}」`, 430, font(800, 48), '#3b2b33');
-    center(`手上還有她的 ${S.bags} 個袋子`, 510, font(800, 48), '#3b2b33');
-    center(`撐了 ${aliveText()}`, 640, font(700, 40), '#6b5560');
-    center('你說的最後一句話', 760, font(700, 36), '#6b5560');
-    center(`「${S.lastLine}」`, 840, font(900, 54), '#3b2b33');
-    center(`被抓偷懶 ${st.caught} 次・說錯話 ${st.wrong} 次・跟丟 ${st.lost} 次`, 970, font(700, 30), '#6b5560');
-    center(`稱號：${title()}`, 1080, font(900, 52), '#c0395f');
-    center('她的訊息：「你自己回家好了。」', 1280, font(700, 32), '#a07a88');
-  } else {
-    g.fillStyle = '#fff6df'; g.fillRect(0, 0, W, Hh);
-    g.strokeStyle = '#c99a2e'; g.lineWidth = 16; g.strokeRect(50, 50, W - 100, Hh - 100);
-    center('陪逛倖存證明', 250, font(900, 90), '#7a5a12');
-    center('21:00 商場打烊，你還站著', 380, font(800, 46), '#3b2f12');
-    center(`最多同時拿 ${S.maxBags} 個袋子`, 500, font(700, 42), '#3b2f12');
-    center(`說錯話 ${st.wrong} 次・偷懶被抓 ${st.caught} 次`, 570, font(700, 42), '#3b2f12');
-    center(`剩餘體力 ${Math.round(S.stamina)}%・女友怒氣 ${Math.round(100 - S.mood)}%`, 640, font(700, 42), '#3b2f12');
-    center('你說的最後一句話', 780, font(700, 36), '#7a6a40');
-    center(`「${S.lastLine}」`, 860, font(900, 54), '#3b2f12');
-    center(`稱號：${title()}`, 1000, font(900, 54), '#c0395f');
-    center('她說：「下週六再來一次。」', 1190, font(800, 40), '#7a5a12');
+  const g = cv.getContext('2d'), fam = '"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
+  // 3D
+  const sc = new THREE.Scene(); sc.environment = scene.environment; sc.environmentIntensity = 0.5;
+  const bg = sc.background = canvasTex(W, Hh, c => {
+    c.fillStyle = t.c; c.fillRect(0, 0, W, Hh); c.fillStyle = '#fff'; c.globalAlpha = 0.2;
+    for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2; c.beginPath(); c.moveTo(W / 2, 760); c.lineTo(W / 2 + Math.cos(a) * 1600, 760 + Math.sin(a) * 1600); c.lineTo(W / 2 + Math.cos(a + 0.157) * 1600, 760 + Math.sin(a + 0.157) * 1600); c.fill(); }
+  });
+  const a = makePerson({ shirt: '#5b7fb5', pants: '#3a3f55', skin: '#f2c7a0', hair: '#222' }), b = makePerson({ shirt: '#ff8fab', pants: '#fff1c9', skin: '#f6d0b0', hair: '#4a2a1c', female: true });
+  const x = makePerson({ female: true, shirt: '#f2b632', pants: '#2b2b30', skin: '#f4d4b8', hair: '#8a5228' }); x.g.visible = false;
+  const grp = new THREE.Group(); sc.add(grp, a.g, b.g, x.g, new THREE.HemisphereLight('#ffffff', '#b8a08c', 0.9));
+  t.pose(a, b, grp, x);
+  const l = new THREE.DirectionalLight('#fff3e0', 2.2); l.position.set(-2.5, 5, 4); l.castShadow = true; l.shadow.mapSize.set(1024, 1024); Object.assign(l.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3 }); l.shadow.normalBias = 0.02; sc.add(l);
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.ShadowMaterial({ opacity: 0.25 })); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; sc.add(fl);
+  const cam = new THREE.PerspectiveCamera(26, W / Hh, 0.1, 40); cam.position.set(0, 1.5, 9.1); cam.lookAt(0, 1.24, 0);
+  const pr = renderer.getPixelRatio();
+  renderer.setPixelRatio(1); renderer.setSize(W, Hh, false); renderer.render(sc, cam);
+  g.drawImage(renderer.domElement, 0, 0, W, Hh);
+  renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight); bg.dispose(); l.shadow.map && l.shadow.map.dispose();
+  // 字：太長就縮
+  const text = (s, px, y, size, color, { max = 960, w = 900, line = 0, align = 'center' } = {}) => {
+    do { g.font = `${w} ${size}px ${fam}`; } while (g.measureText(s).width > max && (size -= 2) > 20);
+    g.textAlign = align; g.lineJoin = 'round';
+    if (line) { g.strokeStyle = '#222'; g.lineWidth = line; g.strokeText(s, px, y); }
+    g.fillStyle = color; g.fillText(s, px, y);
+  };
+  const pill = (px, py, w, h, r, fill, lw = 0) => { g.beginPath(); g.roundRect(px, py, w, h, r); g.fillStyle = fill; g.fill(); if (lw) { g.strokeStyle = '#222'; g.lineWidth = lw; g.stroke(); } };
+  const m = 14 * 60 + Math.min(420, Math.floor(S.t / GAME_SECONDS * 420)), clock = `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+  text('陪逛模擬器', 60, 98, 40, '#222', { align: 'left' });
+  text({ win: '撐到打烊', dead: `${clock} 倒下`, mood: `${clock} 她先走了`, hit: `${clock} 結束` }[kind], 1020, 98, 40, '#222', { align: 'right' });
+  text(t.n, W / 2, 270, 170, '#fff', { max: 940, line: 30 });
+  if (t.her) { // 她的對話框
+    b.g.updateMatrixWorld(true); cam.updateMatrixWorld(); const v = b.head.localToWorld(new THREE.Vector3(0, 0.22, 0)).project(cam);
+    g.font = `900 46px ${fam}`; const s = t.her, w = g.measureText(s).width + 64, cx = (v.x + 1) / 2 * W, cy = Math.max(395, (1 - v.y) / 2 * Hh - 84), px = Math.min(cx - w / 2, 1030 - w);
+    pill(px, cy - 52, w, 88, 44, '#fff', 7);
+    g.beginPath(); g.moveTo(cx - 24, cy + 33); g.lineTo(cx, cy + 66); g.lineTo(cx + 20, cy + 33); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 7; g.strokeStyle = '#222'; g.stroke(); g.fillRect(cx - 21, cy + 24, 38, 10);
+    text(s, px + w / 2, cy + 9, 46, '#222');
   }
-  center('陪逛模擬器', Hh - 40 - (kind === 'win' ? 30 : 0), font(700, 26), kind === 'dead' ? '#6e6a78' : '#b09a9a');
-  return cv.toDataURL('image/png');
+  // 下方成績
+  pill(40, 1100, 1000, 215, 34, '#fff', 8);
+  text(t.quip(), W / 2, 1172, 52, '#222', { max: 930 });
+  const st = S.stats;
+  text(kind === 'hit' ? '遊戲可以重來，現實不行。保護專線 113' : `最多提 ${S.maxBags} 袋・說錯話 ${st.wrong} 次・偷懶被抓 ${st.caught} 次`, W / 2, 1230, 34, '#c0395f', { max: 930, w: 800 });
+  text(GAME_URL.replace(/^https:\/\/|\/$/g, ''), W / 2, 1286, 30, '#666', { w: 700 });
+  return cv;
+}
+let shareFile = null, shareText = '';
+function shareMsg(s) { const e = $('endMsg'); e.textContent = s; }
+async function doShare() { // 手機跳分享選單；電腦把圖複製起來
+  if (!shareFile) return;
+  if (isPhone && navigator.canShare && navigator.canShare({ files: [shareFile] })) {
+    try { await navigator.share({ files: [shareFile], text: shareText }); } catch (e) { if (e.name !== 'AbortError') shareMsg('分享沒成功，長按圖片存起來再發'); }
+    return;
+  }
+  try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': shareFile })]); shareMsg('圖片複製好了，去脆或 IG 貼上'); }
+  catch { shareMsg(isPhone ? '長按圖片就能存起來' : '這個瀏覽器不能複製，按「存圖」'); }
+}
+async function showEnd(kind) {
+  const place = (shopContaining(P.pos) || {}).name; S.place2 = place ? `「${place}」` : '走廊上';
+  const { t, isNew, got } = pickTitle(kind), cv = drawCard(t, kind);
+  const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+  shareFile = new File([blob], `陪逛模擬器-${t.n}.png`, { type: 'image/png' });
+  shareText = `我在《陪逛模擬器》拿到「${t.n}」\n${GAME_URL}`;
+  $('cardImg').src = cv.toDataURL('image/png'); $('save').href = URL.createObjectURL(blob); $('save').download = shareFile.name;
+  $('endCount').textContent = `${isNew ? '新稱號！' : ''}已收集 ${got.length}/${TITLES.length}`;
+  $('endList').replaceChildren(...TITLES.map(x => {
+    const b = document.createElement('button'), has = got.includes(x.k);
+    b.textContent = has ? x.n : '？？？'; b.className = (has ? 'has' : '') + (x === t ? ' now' : ''); if (has) b.style.background = x.c;
+    b.onclick = () => shareMsg(has ? `${x.n}：已經拿到了` : `提示：${x.hint}`); return b;
+  }));
+  shareMsg('點「？？？」看怎麼拿');
+  $('end').classList.remove('hide');
 }
 
 // ================= 主迴圈 =================
@@ -2671,6 +2717,7 @@ async function startFight() {
   $('vsBig').className = ''; $('vs').classList.add('hide'); document.body.classList.remove('fighting'); B.on = false;
   dropPreach();
   if (!won) return endGame('mood');
+  S.stats.fightWon = true;
   S.mood = 50; F.react = 0; say('走啦，繼續逛', 2.5); toast('吵贏了　怒氣降到 50', 'good');
 }
 function updateFight(dt) {
@@ -2747,6 +2794,15 @@ $('go').addEventListener('click', () => {
   }
 });
 $('again').addEventListener('click', () => location.reload());
+$('share').addEventListener('click', doShare);
+{ const n = loadTitles().length; if (n) $('startCount').textContent = `稱號已收集 ${n}/${TITLES.length}`; }
 
 // 測試用：?debug 可以在 console 操作
-if (location.search.includes('debug')) window.DBG = { LAYOUT, crowd, staff, get food() { return food; }, C, renderer, get tech() { return tech; }, get ex() { return ex; }, plants, doAction, get order() { return order && { ...order, name: drinkName(order.want) }; }, G, B, startFight, F, hand, fx, roadCards, useCard, M, her, takePhoto, toggleHand, S, P, H, shops, runShop, endGame, cam: v => { camYaw = v; } };
+if (location.search.includes('debug')) window.DBG = { TITLES, drawCard, showEnd, LAYOUT, crowd, staff, get food() { return food; }, C, renderer, get tech() { return tech; }, get ex() { return ex; }, plants, doAction, get order() { return order && { ...order, name: drinkName(order.want) }; }, G, B, startFight, F, hand, fx, roadCards, useCard, M, her, takePhoto, toggleHand, S, P, H, shops, runShop, endGame, cam: v => { camYaw = v; } };
+// ?debug&cards：12 張分享卡一次看完
+if (window.DBG && location.search.includes('cards')) setTimeout(() => {
+  const o = document.createElement('div'); o.style.cssText = 'position:fixed;inset:0;z-index:99;overflow:auto;background:#333;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;padding:10px;align-content:start';
+  S.t = 300; S.maxBags = 7; Object.assign(S.stats, { wrong: 4, caught: 2 }); S.place2 = '「優衣褲」';
+  for (const t of TITLES) { const c = drawCard(t, t.end || 'win'); c.style.width = '100%'; o.append(c); }
+  document.body.append(o);
+}, 1500);
