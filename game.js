@@ -657,21 +657,20 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyF') M.held.phone = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
-const look = { id: null, ox: 0, x: 0, hold: 0 }; // 轉視角圓圈：往左右推就轉，推越多轉越快
+const look = { id: null, mouse: false, ox: 0, x: 0, hold: 0 }; // 轉視角：手機右半邊按住出現圓圈，往左右推；電腦用滑鼠拖曳或 Q／E
 function startLook(e) {
-  const el = $('look'), b = el.getBoundingClientRect(), hx = b.left + b.width / 2, hy = b.top + b.height / 2;
-  const home = !isPhone && b.width && Math.hypot(e.clientX - hx, e.clientY - hy) < 75; // 直接按在圓圈上就不搬動它
-  look.id = e.pointerId; look.ox = home ? hx : e.clientX;
-  if (!home) { el.style.left = e.clientX + 'px'; el.style.top = e.clientY + 'px'; el.style.bottom = 'auto'; }
-  el.classList.add('on'); moveLook(e);
+  look.id = e.pointerId; look.ox = e.clientX; look.mouse = e.pointerType === 'mouse';
+  if (look.mouse) return;
+  const el = $('look'); el.style.left = e.clientX + 'px'; el.style.top = e.clientY + 'px'; el.classList.add('on');
 }
 function moveLook(e) {
+  if (look.mouse) { camYaw = wrap(camYaw - (e.clientX - look.ox) * 0.005); look.ox = e.clientX; look.hold = 0.8; return; }
   const dx = clamp(e.clientX - look.ox, -44, 44); look.x = dx / 44;
   $('lookKnob').style.transform = `translateX(${dx}px)`;
 }
 function endLook() {
   look.id = null; look.x = 0; $('lookKnob').style.transform = '';
-  const el = $('look'); el.classList.remove('on'); el.style.left = el.style.top = el.style.bottom = '';
+  $('look').classList.remove('on');
 }
 const joy = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
 renderer.domElement.addEventListener('pointerdown', e => {
@@ -973,7 +972,7 @@ function updatePlayer(dt) {
   } else { // 放開：滑一小步停下；拖視角時人跟著轉
     const k = Math.exp(-12 * dt);
     P.speed = 0; P.vx *= k; P.vz *= k; P.moveYaw = P.yaw;
-    if (look.id !== null || q) P.yaw = turnTo(P.yaw, camYaw, dt);
+    if (look.id !== null || q || look.hold > 0) P.yaw = turnTo(P.yaw, camYaw, dt);
   }
   let walkV = P.speed; // 腳步動畫用實際走的速度，頂著牆不會原地踏步
   if (P.collapsed || P.sitting || M.hand) P.vx = P.vz = 0;
