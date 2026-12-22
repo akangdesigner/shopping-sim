@@ -217,3 +217,4 @@ canvas{display:block}
 @keyframes padSide{0%,100%{transform:none}25%{transform:translateX(-20px)}75%{transform:translateX(20px)}}
 .asking #joy:not(.on),.asking #look:not(.on),.noLook #look,.fighting #look{display:none!important}
 @media (max-height:480px){.touch #btns{flex-direction:row;bottom:14px}.touch #look:not(.on){top:calc(100% - 170px)}.touch #joy:not(.on){top:calc(100% - 100px)}}
+.closeup #btns,.closeup #joy,.closeup #look,.closeup #cards{display:none!important} /* 看口紅特寫：別擋到 */

@@ -874,7 +874,7 @@ function ask(q, opts, time = 4, cfg = {}) {
   });
 }
 function updateAsk(dt) {
-  document.body.classList.toggle('noLook', C.on || G.on);
+  document.body.classList.toggle('noLook', C.on || G.on); document.body.classList.toggle('closeup', camFocus === true);
   if (!asking) return;
   const p = (S.t - asking.t0) / asking.time;
   $('askBar').firstElementChild.style.width = `${Math.max(0, 1 - p) * 100}%`;
@@ -1515,10 +1515,10 @@ async function runShop(shop) {
 
 // ---------- 美妝：口紅 ----------
 const LIP_PAIRS = [
-  ['#b8233f', '#bb2541', '香奶奶・微醺', '香奶奶・小醺'],
-  ['#c4455a', '#c2475b', '雅詩蘭呆・奶茶玫瑰', '蘭叩・玫瑰奶茶'],
-  ['#a8323c', '#aa3540', '迪奧特曼・變身紅', '迪奧特曼・怪獸紅'],
-  ['#d0566a', '#cf596b', '媚比您・蜜桃', '媚比他・水蜜桃'],
+  ['#9c1a34', '#cc3a56', '香奶奶・微醺', '香奶奶・小醺'],
+  ['#b8685a', '#c4506e', '雅詩蘭呆・奶茶玫瑰', '蘭叩・玫瑰奶茶'],
+  ['#cf1b22', '#8f1c2c', '迪奧特曼・變身紅', '迪奧特曼・怪獸紅'],
+  ['#ea7a62', '#e8688c', '媚比您・蜜桃', '媚比他・水蜜桃'],
 ];
 async function beautyEvent(shop) {
   H.yawOverride = faceToward(shop.counter);
@@ -1536,7 +1536,7 @@ async function beautyEvent(shop) {
   lipsticks[0].material = mat(pair[0]); lipsticks[1].material = mat(pair[1]);
   lipsticks.forEach(l => l.visible = true);
   her.arms.forEach(a => a.rotation.x = -2.05);
-  camFocus = true; setTask('看她的頭轉向哪一支');
+  camFocus = true; setTask('幫她選一支');
   say('這兩支你覺得哪支好看？', 3);
   await wait(1.8); if (S.over) return;
   const pref = Math.random() < 0.5 ? 0 : 1;
@@ -1547,12 +1547,11 @@ async function beautyEvent(shop) {
   let turn = 0; const glanceAt = k => { turn = k < 0 ? 0 : (k === 0 ? -1 : 1) * 0.75; };
   const late = S.t > GAME_SECONDS * 0.55; let picking = true;
   (async () => { while (picking && !S.over) { her.head.rotation.y += (turn - her.head.rotation.y) * Math.min(1, lastDt * 9); await nextFrame(); } })();
-  $('warn').textContent = '注意看，她會偷看想要的那支'; $('warn').classList.add('on');
   await wait(0.9); glanceAt(pref); await wait(1.1); glanceAt(-1); await wait(0.4);
   if (late) { glanceAt(1 - pref); await wait(0.35); glanceAt(-1); await wait(0.3); } // 後半場會假裝看另一支
-  $('warn').classList.remove('on'); if (S.over) return;
+  if (S.over) return;
   (async () => { await wait(1.4); while (asking && picking) { glanceAt(pref); await wait(0.7); glanceAt(-1); await wait(1.5); } })();
-  const idx = await ask('她剛剛偷看哪一支？', order.map(k => ({ label: pair[2 + k], color: pair[k] })), 6);
+  const idx = await ask('哪支比較好看？', order.map(k => ({ label: pair[2 + k], color: pair[k] })), 6);
   picking = false;
   her.head.rotation.y = 0; camFocus = false;
   if (S.over) return;
