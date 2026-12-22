@@ -249,10 +249,24 @@ function logoMat(name) { // 招牌圖（logos/00.jpg～23.jpg），3:1
   return logoCache[name];
 }
 const LIP_BRANDS = ['香奶奶', '雅詩蘭呆', '媚比您', '迪奧特曼'];
-const LAYOUT = {
-  '-1': ['beauty', 'drink', 'shoes', 'tech', 'clothes', 'food', 'beauty', 'bed', 'shoes', 'claw', 'clothes'],
-  '1': ['clothes', 'beauty', 'claw', 'shoes', 'drink', 'clothes', 'book', 'shoes', 'tech', 'beauty', 'bed'],
-};
+// 每局重新洗牌：四種特別的店排在前半段、彼此錯開，其他店隨機填進去
+const mix = a => { for (let k = a.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [a[k], a[j]] = [a[j], a[k]]; } return a; };
+function makeLayout() {
+  for (;;) {
+    const L = { '-1': Array(11).fill(null), '1': Array(11).fill(null) }, side = () => Math.random() < 0.5 ? -1 : 1, other = [];
+    const put = (i, k) => { const s = side(); L[s][i] = k; other.push([-s, i]); };
+    const front = pick([[1, 2, 4, 5], [1, 3, 4, 6], [0, 2, 3, 5], [0, 2, 4, 5], [0, 1, 3, 5], [1, 3, 5, 6]]);
+    mix(['drink', 'claw', 'tech', 'food']).forEach((k, n) => put(front[n], k));
+    const back = mix([7, 8, 9, 10]); mix(['drink', 'claw', 'tech']).forEach((k, n) => put(back[n], k));
+    mix(other); ['book', 'bed', 'bed'].forEach((k, n) => { const [s, i] = other[n]; L[s][i] = k; }); // 進不去的店放在特別的店對面
+    const rest = mix(['beauty', 'shoes', 'clothes'].flatMap(k => [k, k, k, k]));
+    for (let i = 0; i < 11; i++) for (const s of [-1, 1]) L[s][i] ??= rest.pop();
+    let ok = true;
+    for (let i = 0; i < 11; i++) { if (L[-1][i] === L[1][i]) ok = false; for (const s of [-1, 1]) if (i && L[s][i] === L[s][i - 1]) ok = false; }
+    if (ok) return L;
+  }
+}
+const LAYOUT = makeLayout();
 const ENTERABLE = new Set(['beauty', 'shoes', 'clothes']);
 const shops = [];
 const benches = [];
@@ -919,7 +933,7 @@ function toggleHand() {
   if (S.bags > 2) return toast('兩手都是袋子，牽不了');
   if (M.handCD > 0) return toast('她還不想牽');
   if (!her.g.visible || H.state === 'event' || distToHer() > 2.2) return toast('走到她旁邊再牽');
-  M.hand = true; M.handT = 0; say(pick(['幹嘛啦', '手好冰', '今天很乖喔']));
+  M.hand = true; M.handT = 0; if (!M.handTip) { M.handTip = true; toast('牽著手，怒氣會一直降', 'good'); } say(pick(['幹嘛啦', '手好冰', '今天很乖喔']));
 }
 const DRINKS = [['多多綠帽', '多多綠帽？你什麼意思'], ['波霸奶爸', '你在暗示什麼'], ['四季春睏', '你怎麼知道我想喝'], ['烏龍一場', '全糖喔？……算了'], ['珍珠奶嗲', '還是你最懂我']];
 function drinkIt() {
@@ -968,6 +982,7 @@ function updateMoves(dt) {
   if (demoAt) P.yaw = turnTo(P.yaw, Math.atan2(demoAt.x - P.pos.x, clamp(P.pos.z, demoAt.z - 1.3, demoAt.z + 1.3) - P.pos.z), dt);
   // 牽手：她帶著你走
   if (M.hand) {
+    if ((M.heart = (M.heart || 0) - dt) <= 0) { M.heart = 0.6; const h = document.createElement('i'); h.className = 'heart'; h.textContent = '❤'; $('herFace').parentNode.appendChild(h); setTimeout(() => h.remove(), 1100); }
     M.handT += dt; S.mood = Math.min(100, S.mood + 0.8 * dt);
     if (H.state === 'event' || H.state === 'wait' || !free) dropHand();
     else if (S.bags > 2) dropHand('你袋子一直打到我');
@@ -1712,7 +1727,7 @@ async function shoesEvent(shop) {
 
 // ---------- 夾娃娃店：夾到她要的那隻，或是認輸 ----------
 const C = { on: false, game: null, phase: '', t: 0, x: 0, z: 0, vx: 0, vz: 0, sx: 0, sz: 0, wx: 0, wz: 0, h: 0, open: 1, got: null, target: null, tries: 0, slip: 9, idle: 0, sim: 0, result: null };
-const CLAW_H = 1.0, CLAW_MAX = 7; // 爪子平常的高度；夾滿幾次老闆直接給
+const CLAW_H = 1.0, CLAW_MAX = 5; // 爪子平常的高度；夾滿幾次老闆直接給
 const CLAW_LINES = ['差一點欸', '你剛剛要再過去一點啦', '隔壁那個人一次就夾到了', '你以前不是說你很會', '我朋友她男友都夾得到', '老闆在看你'];
 function clawDrop() { if (!C.on || C.phase !== 'move') return; C.phase = 'down'; C.t = 0; C.tries++; C.idle = 0; S.stamina = Math.max(0, S.stamina - 6); setTask(`夾${C.target.name}（第 ${C.tries} 次）`); }
 function clawPick() { // 爪子正下方那隻；疊在上面的先被夾到
@@ -1978,9 +1993,10 @@ function hideBehind(pl) {
   if (ex && ex.dist < 3.2) ex.saw = true; // 太晚躲，被看到了
 }
 function exSay(text, dur = 2.6) { $('bubble2').textContent = text; $('bubble2').style.display = 'block'; ex.talk = dur; }
+let exAt = rand(60, 170); // 每局遇到前女友的時間不一樣
 function updateEx(dt) {
   if (!ex) {
-    if (exMet || S.t < 70 || H.state !== 'walk' || H.look || asking || M.hand || P.sitting || fx.call > S.t || distToHer() > 7 || Math.abs(P.pos.x) > 5) return;
+    if (exMet || S.t < exAt || H.state !== 'walk' || H.look || asking || M.hand || P.sitting || fx.call > S.t || distToHer() > 7 || Math.abs(P.pos.x) > 5) return;
     const pl = plants.find(p => { const a = (p.z - P.pos.z) * H.dir; return a > 2.5 && a < 8; });
     if (!pl) return;
     exMet = true; ex = { dir: H.dir, x: -1.8, z: P.pos.z + H.dir * 17, dist: 17, shield: false, done: null, talk: 0, t: 0, v: 1.7, saw: false };
@@ -2723,7 +2739,7 @@ $('go').addEventListener('click', () => {
   const sh = (ENTERABLE.has(jump) || ['claw', 'food'].includes(jump)) && shops.find(x => x.kind === jump);
   const tj = ['tech', 'drink'].includes(jump) && shops.find(x => x.kind === jump);
   if (tj) { H.pos.set(0, 0, tj.zc + 1.5); P.pos.set(0, 0, tj.zc + 6); S.stamina = 40; }
-  if (jump === 'ex') { const pz = plants[1].z; H.lastDoor = Math.round((-12 - pz) / SHOP_LEN); H.pos.set(0, 0, pz + 3); P.pos.set(0, 0, pz + 6.5); S.t = 70; addBags(3); }
+  if (jump === 'ex') { const pz = plants[1].z; H.lastDoor = Math.round((-12 - pz) / SHOP_LEN); H.pos.set(0, 0, pz + 3); P.pos.set(0, 0, pz + 6.5); S.t = 70; exAt = 0; addBags(3); }
   if (sh) {
     sh.visited = true;
     H.lastDoor = sh.i; H.pos.set(sh.side * 2, 0, sh.zc); P.pos.set(0, 0, sh.zc + 4);
@@ -2733,4 +2749,4 @@ $('go').addEventListener('click', () => {
 $('again').addEventListener('click', () => location.reload());
 
 // 測試用：?debug 可以在 console 操作
-if (location.search.includes('debug')) window.DBG = { crowd, staff, get food() { return food; }, C, renderer, get tech() { return tech; }, get ex() { return ex; }, plants, doAction, get order() { return order && { ...order, name: drinkName(order.want) }; }, G, B, startFight, F, hand, fx, roadCards, useCard, M, her, takePhoto, toggleHand, S, P, H, shops, runShop, endGame, cam: v => { camYaw = v; } };
+if (location.search.includes('debug')) window.DBG = { LAYOUT, crowd, staff, get food() { return food; }, C, renderer, get tech() { return tech; }, get ex() { return ex; }, plants, doAction, get order() { return order && { ...order, name: drinkName(order.want) }; }, G, B, startFight, F, hand, fx, roadCards, useCard, M, her, takePhoto, toggleHand, S, P, H, shops, runShop, endGame, cam: v => { camYaw = v; } };

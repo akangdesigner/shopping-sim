@@ -154,3 +154,8 @@ canvas{display:block}
 #exTip p { margin: 0; padding: 5px 6px; display: flex; justify-content: space-between; font-weight: 700; border-radius: 6px; }
 #exTip i { font-style: normal; color: #ff9d9d; } #exTip .off { opacity: .35; } #exTip .now { background: #2f7a4d; }
 @media (max-width: 1000px) { #exTip { left: 50%; top: calc(62px + env(safe-area-inset-top)); transform: translateX(-50%); width: min(300px, 92vw); font-size: 13px; padding: 8px 12px; } #exTip b { font-size: 14px; margin-bottom: 2px; } #exTip p { padding: 2px 6px; } }
+
+/* 牽手時怒氣條旁邊冒愛心 */
+#hud .row { position: relative; }
+.heart { position: absolute; right: 26px; top: -2px; color: #ff5c8a; font-style: normal; font-size: 16px; pointer-events: none; animation: heart 1.1s ease-out forwards; }
+@keyframes heart { from { transform: translateY(0) scale(.6); opacity: 1; } to { transform: translate(-46px, 20px) scale(1.3); opacity: 0; } }
