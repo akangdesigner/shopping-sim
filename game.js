@@ -664,7 +664,7 @@ renderer.domElement.addEventListener('pointerdown', e => {
   $('knob').style.transform = '';
 });
 addEventListener('pointermove', e => {
-  if (e.pointerId === look.id) { camYaw = wrap(camYaw - (e.clientX - look.x) * (e.pointerType === 'mouse' ? 0.005 : 0.009)); look.x = e.clientX; look.hold = 1.5; return; }
+  if (e.pointerId === look.id) { camYaw = wrap(camYaw - (e.clientX - look.x) * (e.pointerType === 'mouse' ? 0.005 : 0.009)); look.x = e.clientX; look.hold = 0.8; return; }
   if (e.pointerId !== joy.id) return;
   let dx = e.clientX - joy.ox, dy = e.clientY - joy.oy;
   const d = Math.hypot(dx, dy), m = 50;
@@ -887,9 +887,10 @@ function doAction() {
 
 // ================= 玩家更新 =================
 let camYaw = Math.PI;
+const turnTo = (a, b, dt) => wrap(a + wrap(b - a) * (1 - Math.exp(-12 * dt)));
 function updatePlayer(dt) {
   const q = (keys.KeyQ ? 1 : 0) - (keys.KeyE ? 1 : 0);
-  if (q) { camYaw = wrap(camYaw + q * 2.4 * dt); look.hold = 1.5; }
+  if (q) { camYaw = wrap(camYaw + q * 2.4 * dt); look.hold = 0.8; }
   look.hold -= dt;
   let ix = 0, iy = 0;
   if (keys.KeyW || keys.ArrowUp) iy += 1;
@@ -920,23 +921,40 @@ function updatePlayer(dt) {
     const target = Math.atan2(mv.x, mv.z);
     const tired = S.stamina < 20 ? 0.7 : 1;
     const back = iy < -0.4 && Math.abs(iy) > Math.abs(ix);
-    const steer = joy.id !== null && !back; // 手機搖桿：往哪推人就往哪轉，鏡頭跟上
     P.speed = (sprint && !back ? 5.6 : 3.3) * mag * tired * (M.phone ? 0.45 : 1) * (back ? 0.65 : 1);
+    if (!sprint && her.g.visible && (H.state === 'walk' || H.state === 'window')) { // 走在她後面時自動配合她的步伐，不會一直撞上去
+      const hx = H.pos.x - P.pos.x, hz = H.pos.z - P.pos.z, d = Math.hypot(hx, hz);
+      if (d > 0.01 && (hx * Math.sin(target) + hz * Math.cos(target)) / d > 0.8) {
+        const pace = H.look || H.state === 'window' ? 0 : 2.3;
+        P.speed = Math.min(P.speed, pace + Math.max(0, d - 1.5) * 1.6);
+      }
+    }
     P.moveYaw = wrap(P.moveYaw + clamp(wrap(target - P.moveYaw), -7 * dt, 7 * dt)); // 給提袋晃動用
-    let dir = target;
-    if (steer) {
-      P.yaw = wrap(P.yaw + clamp(wrap(target - P.yaw), -7 * dt, 7 * dt)); dir = P.yaw;
-      if (look.hold <= 0) camYaw = wrap(camYaw + wrap(P.yaw - camYaw) * Math.min(1, dt * 2.2));
-    } else P.yaw = wrap(P.yaw + clamp(wrap(camYaw - P.yaw), -10 * dt, 10 * dt)); // 鍵盤：永遠面向鏡頭前方
-    const k = steer ? 1 : Math.min(1, dt * 14);
-    P.vx += (Math.sin(dir) * P.speed - P.vx) * k; P.vz += (Math.cos(dir) * P.speed - P.vz) * k;
-    P.pos.x += P.vx * dt; P.pos.z += P.vz * dt;
-    collide(P.pos, 0.42);
+    // 往哪走就面向哪，鏡頭慢慢轉到背後；只有倒退時維持面向前方
+    P.yaw = turnTo(P.yaw, back ? camYaw : target, dt);
+    if (!back && look.id === null && look.hold <= 0) camYaw = wrap(camYaw + clamp(wrap(target - camYaw) * 1.2, -1.7, 1.7) * dt);
+    const k = 1 - Math.exp(-14 * dt);
+    P.vx += (Math.sin(target) * P.speed - P.vx) * k; P.vz += (Math.cos(target) * P.speed - P.vz) * k;
     moving = true; P.back = back;
-  } else { // 站著：轉視角時人跟著轉
-    P.speed = 0; P.vx = P.vz = 0; P.moveYaw = camYaw;
-    if (joy.used && look.hold <= 0) camYaw = wrap(camYaw + wrap(P.yaw - camYaw) * Math.min(1, dt * 3));
-    else P.yaw = wrap(P.yaw + clamp(wrap(camYaw - P.yaw), -10 * dt, 10 * dt));
+  } else { // 放開：滑一小步停下；拖視角時人跟著轉
+    const k = Math.exp(-12 * dt);
+    P.speed = 0; P.vx *= k; P.vz *= k; P.moveYaw = P.yaw;
+    if (look.id !== null || q) P.yaw = turnTo(P.yaw, camYaw, dt);
+  }
+  let walkV = P.speed; // 腳步動畫用實際走的速度，頂著牆不會原地踏步
+  if (P.collapsed || P.sitting || M.hand) P.vx = P.vz = 0;
+  else {
+    const x0 = P.pos.x, z0 = P.pos.z;
+    P.pos.x += P.vx * dt; P.pos.z += P.vz * dt;
+    if (her.g.visible) { // 她是實心的，碰到就從旁邊滑過去
+      const ax = P.pos.x - H.pos.x, az = P.pos.z - H.pos.z, d = Math.hypot(ax, az);
+      if (d < 0.8 && d > 0.001) {
+        const push = Math.min(0.8 - d, 4 * dt), side = P.speed > 0 ? 1.2 * dt * (Math.sin(P.yaw) * az - Math.cos(P.yaw) * ax > 0 ? -1 : 1) : 0;
+        P.pos.x += ax / d * push + Math.cos(P.yaw) * side; P.pos.z += az / d * push - Math.sin(P.yaw) * side;
+      }
+    }
+    collide(P.pos, 0.42);
+    walkV = Math.min(6, Math.hypot(P.pos.x - x0, P.pos.z - z0) / Math.max(dt, 1e-3));
   }
 
   // 提袋晃動
@@ -965,7 +983,7 @@ function updatePlayer(dt) {
     me.arms[0].rotation.x = -0.4; me.arms[1].rotation.x = -1.1; phone.visible = true; me.head.rotation.x = 0.35;
   } else {
     phone.visible = false; me.head.rotation.x = S.stamina < 25 ? 0.25 : 0;
-    animWalk(me, P.back ? -P.speed : P.speed, dt);
+    animWalk(me, P.back && P.speed ? -walkV : walkV, dt);
     const hold = cart.visible ? -0.8 : S.bags > 0 ? -0.55 : 0;
     me.arms[0].rotation.x = hold - (hold ? 0 : me.legs[0].rotation.x);
     me.arms[1].rotation.x = hold - (hold ? 0 : me.legs[1].rotation.x);
@@ -1112,10 +1130,10 @@ function updateHer(dt) {
     } else lostT = Math.max(0, lostT - dt);
   }
   bumpCD -= dt;
-  if (!M.hand && distToHer() < 0.95 && P.speed > 1 && bumpCD <= 0) {
+  if (!M.hand && distToHer() < 0.95 && P.speed > 4 && bumpCD <= 0) {
     bumpCD = 3; changeMood(-3, '撞到她'); say(pick(['你踩到我了啦', '走路看路好不好', '幹嘛貼這麼近']));
     const away = V(P.pos.x - H.pos.x, 0, P.pos.z - H.pos.z).normalize();
-    P.pos.addScaledVector(away, 0.6);
+    P.vx = away.x * 5; P.vz = away.z * 5;
   }
 
   // 停下來就把腳收好（坐著試鞋時不動）
@@ -1462,6 +1480,7 @@ function updateWorld(dt) {
     c.p.arms[0].rotation.x = -c.p.legs[0].rotation.x; c.p.arms[1].rotation.x = -c.p.legs[1].rotation.x;
   }
 }
+let camReach = 1, camRate = 6; // 鏡頭距離、跟隨速度
 function updateCamera(dt) {
   let wantPos, wantLook;
   if (camFocus === 'fit') { // 試衣間：拉近看她整身
@@ -1477,10 +1496,13 @@ function updateCamera(dt) {
     const f = V(Math.sin(camYaw), 0, Math.cos(camYaw));
     const from = P.pos.clone().setY(1.6);
     wantPos = P.pos.clone().addScaledVector(f, -4.6).setY(2.6);
-    wantPos.lerpVectors(from, wantPos.clone(), cameraReach(from, wantPos));
+    const reach = cameraReach(from, wantPos);
+    camReach += (reach - camReach) * (1 - Math.exp(-(reach < camReach ? 18 : 4) * dt)); // 遇牆快縮、離牆慢放
+    wantPos.lerpVectors(from, wantPos.clone(), camReach);
     wantLook = P.pos.clone().addScaledVector(f, 2.5).setY(1.15);
   }
-  const k = Math.min(1, dt * (camFocus ? 4 : 6));
+  camRate = camFocus || !S.started ? 4 : Math.min(20, camRate + dt * 16); // 特寫切回來先慢後快
+  const k = 1 - Math.exp(-camRate * dt);
   camPos.lerp(wantPos, k); camLook.lerp(wantLook, k);
   me.g.visible = !camFocus;
   camera.position.copy(camPos); camera.lookAt(camLook);
