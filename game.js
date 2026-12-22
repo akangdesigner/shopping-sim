@@ -2541,7 +2541,7 @@ const TITLES = [
   { k: 'cry', n: '吵贏了，女友沒了', c: '#9db8ff', hint: '吵架每一句都秒回，而且句句嘴到', end: 'cry', quip: () => '吵架全勝，她打給她媽了', her: '媽……他兇我',
     pose(a, b, g) { stand(a, -0.48, 0.1, 0.35, 0.3); a.face.mouth.scale.set(0.7, 0.35, 1); lay(a, 0, -2.6, -0.45); lay(a, 1, -2.6, 0.45); stand(b, 0.5, 0.05, 0.35); tired(b); b.head.rotation.set(0.22, 0.1, 0.12); lay(b, 0, -0.35, 0.1); lay(b, 1, -2.35, -0.12); emo(g, '💧', 0.42, 1.66, 0.13); emo(g, '💧', 0.6, 1.62, 0.13); emo(g, '💧', 0.43, 1.44, 0.1); } },
   { k: 'out', n: '被請出商場', c: '#8cc3d6', hint: `跟她吵滿 7 輪，還是沒分出勝負`, end: 'out', quip: () => '吵了 7 輪，圍觀的人比特賣還多', her: '兩位，去外面吵',
-    pose(a, b, g) { const p = makeGuard(); g.add(p.g); stand(p, 0, -0.45, 0, 0.55); lay(p, 0, 0, -0.15); lay(p, 1, -1.5, 0.9); stand(a, -0.62, 0.15, -0.6, 0.85); lay(a, 0, -0.95, 0.5); lay(a, 1, -0.95, -0.5); bagAt(g, 0, -0.98, 0.2, 0.4, 0.05); stand(b, 0.62, 0.15, 0.6, 0.95); lay(b, 0, -0.9, 0.55); lay(b, 1, -0.9, -0.55); return p; } },
+    pose(a, b, g) { const p = makeGuard(); g.add(p.g); stand(p, 0, 0.35, 0, 0.55); p.arms[0].rotation.set(-0.2, 0, -1.25); p.arms[1].rotation.set(-0.2, 0, 1.25); stand(a, -0.8, -0.1, -0.2, 0.8); a.head.rotation.y = 0.45; lay(a, 0, 0, -0.15); lay(a, 1, 0, 0.12); bagAt(a.root, 0, -0.34, 0.62, 0.05); stand(b, 0.8, -0.1, 0.2, 0.95); b.head.rotation.y = -0.45; lay(b, 0, 0, -0.12); lay(b, 1, -0.5, 0.45); return p; } },
   // ---- 新成就 ----
   { k: 'plant', n: '盆栽人', c: '#8bcf7a', hint: '躲在盆栽後面，沒被前女友發現', ok: s => s.hid, quip: () => '前女友走過去了，他還蹲著', her: '這盆栽剛剛在動？',
     pose(a, b, g, x) { b.g.visible = false; stand(a, -0.42, -0.15, 0.35, 0.15); a.root.position.y = -0.55; a.legs.forEach(l => { l.rotation.x = -1.2; }); a.head.rotation.y = 0.2; lay(a, 0, -0.6, 0.2); lay(a, 1, -0.6, -0.2); cyl(0.34, 0.26, 0.5, mat('#3b3a3c', 0.4), -0.42, 0.25, 0.5, g, 28); for (let k = 0; k < 9; k++) { const f = (k - 4) * 0.2, l = mesh(toyUnit, mat(k % 2 ? '#3f8f4a' : '#57ab5a', 0.8), -0.42 + Math.sin(f) * 0.42, 0.78 + Math.cos(f) * 0.16, 0.5 + (k % 2) * 0.08, g); l.scale.set(0.055, 0.3, 0.03); l.rotation.z = -f * 1.1; } x.g.visible = true; stand(x, 0.6, -0.1, -0.65, 0.42); lay(x, 0, -0.9, 0.5); lay(x, 1, 0, 0.12); return x; } },
@@ -2769,11 +2769,15 @@ async function preach() {
   await new Promise(res => { b.onclick = res; });
   clearInterval(timer); removeEventListener('message', onMsg); dropPreach();
 }
-// 圍觀的人和警衛：吵越久人越多
-const vsCrowd = [['#e9b52c', -0.35, 1], ['#2f8f6b', 0.1, 0], ['#7b4fb0', 0.5, 1]].map(([c, x, f], k) => {
-  const p = makePerson({ female: !!f, shirt: c, pants: '#3a3d45', skin: '#f0c9a6', hair: ['#5a3d2b', '#241a16', '#3d2a20'][k] });
-  p.g.position.set(x - 0.08, 0, -2.6 - (k % 2) * 0.3); p.arms[1].rotation.x = -1.7; box(0.12, 0.2, 0.03, '#222', 0, -0.62, 0.08, p.arms[1]); p.g.visible = false; vs.add(p.g); return p;
+// 圍觀的人：後面一排剪影，顏色跟著背景走，越吵越多；警衛最後才出場
+const vsCrowd = [1, -1, 2, -2, 3, -3, 4, -4].map((n, k) => {
+  const p = makePerson({ female: k % 2 === 0, shirt: '#333', pants: '#333', skin: '#333', hair: '#333' });
+  const m = new THREE.MeshBasicMaterial({ color: n > 0 ? '#a32148' : '#22477f', toneMapped: false, transparent: true, opacity: 0 });
+  box(0.13, 0.22, 0.03, '#333', 0, -0.62, 0.08, p.arms[1]); p.arms[1].rotation.x = -2.1; if (k % 3 === 0) p.arms[0].rotation.x = -2.1;
+  p.g.traverse(o => { if (o.isMesh) { o.material = m; o.castShadow = o.receiveShadow = false; } });
+  p.g.position.set(n * 0.62, (k % 3) * 0.07, -3.4); p.g.visible = false; vs.add(p.g); return Object.assign(p, { m, n });
 });
+const vsFlash = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, toneMapped: false, map: canvasTex(128, 128, g => { const r = g.createRadialGradient(64, 64, 2, 64, 64, 62); r.addColorStop(0, '#fff'); r.addColorStop(0.25, 'rgba(255,255,255,.8)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); }) })); vsFlash.visible = false; vs.add(vsFlash);
 function makeGuard() {
   const p = makePerson({ shirt: '#26345e', pants: '#1d2440', skin: '#e3b48e', hair: '#241a16' });
   cyl(0.15, 0.16, 0.09, mat('#1d2440', 0.6), 0, 0.15, 0, p.head); box(0.2, 0.02, 0.1, '#111522', 0, 0.12, 0.16, p.head); box(0.06, 0.07, 0.01, '#ffd23f', 0.09, 1.3, 0.14, p.root); return p;
@@ -2800,15 +2804,15 @@ async function startFight() {
   joy.id = null; endLook(); joy.x = joy.y = 0; joy.far = false; $('joy').style.display = 'none';
   document.body.classList.add('fighting'); $('vs').classList.remove('hide');
   $('vsLine').className = ''; $('vsLine').textContent = ''; $('vsOpts').innerHTML = ''; $('vsBar').style.width = '0'; vsBars();
-  vsCrowd.forEach(p => { p.g.visible = false; }); vsGuard.g.visible = false;
+  B.crowd = 0; B.guard = 0; vsCrowd.forEach(p => { p.m.opacity = 0; p.g.visible = false; }); vsGuard.g.visible = false;
   $('vsBig').textContent = 'VS'; $('vsBig').className = 'slam';
   vsSay(B.n > 1 ? '她這次更難吵' : '先把她的火力扣光就贏', 'you');
   await bwait(B.n > 1 ? 1.4 : 2.2); $('vsBig').className = '';
   let round = 0, perfect = true, peace = false, begged = false;
   while (B.you > 0 && B.her > 0 && round < FIGHT_ROUNDS) {
     round++;
-    vsCrowd.forEach((p, k) => { p.g.visible = round > 2 + k; });
-    if (round === FIGHT_ROUNDS - 1) { vsGuard.g.visible = true; vsGuard.g.position.set(0, 0, -1.5); vsPop('警衛走過來了', 'mid', 'bad'); }
+    B.crowd = [0, 0, 0, 2, 4, 6, 8, 8][round];
+    if (round === FIGHT_ROUNDS - 1) vsPop('警衛走過來了', 'mid', 'bad');
     const old = topSins().find(k => !sinUsed.has(k)); let q, o; // 先翻舊帳，翻完才吵別的
     if (old) { sinUsed.add(old); q = GRUDGES[old].q; o = GRUDGES[old].o; }
     else { if (!B.deck.length) B.deck = mix([...FIGHT]); [q, ...o] = B.deck.pop(); }
@@ -2842,7 +2846,7 @@ async function startFight() {
     S.mood = 40; F.react = 0; say('下次再這樣你試試看', 2.8); toast('認錯成功　怒氣降到 60', 'good'); return;
   }
   if (B.you <= 0) { big('吵輸了'); vsSay('我自己逛', 'her'); B.v = 1; await bwait(2); closeFight(); return endGame('mood'); }
-  if (B.her > 0) { vsGuard.g.visible = true; big('出去'); vsSay('兩位，麻煩去外面吵', 'guard'); await bwait(2.6); closeFight(); return endGame('out'); }
+  if (B.her > 0) { B.guard = 0.01; vsSay('兩位，麻煩去外面吵', 'guard'); await bwait(3); closeFight(); return endGame('out'); }
   S.stats.fightWon = true; big('吵贏了');
   if (perfect) { B.cry = true; vsSay('…………', 'her'); await bwait(1.5); $('vsBig').className = ''; vsSay('媽……他兇我', 'her'); await bwait(2.4); closeFight(); return endGame('cry'); }
   vsSay('好啦，不跟你吵了', 'her'); B.v = 0.3; await bwait(2); closeFight();
@@ -2870,7 +2874,15 @@ function updateFight(dt) {
   vsMe.arms.forEach((a, i) => { a.rotation.x = -0.5 - B.lunge[0] * 0.9; a.rotation.z = (i ? 1 : -1) * 0.35; });
   setFace(vsHer.face, B.vs = (B.vs ?? 1) + (B.v - (B.vs ?? 1)) * Math.min(1, dt * 6));
   if (B.cry) { tired(vsHer); vsHer.head.rotation.x = 0.25; vsHer.arms[1].rotation.x = -2.3; vsHer.arms[1].rotation.z = -0.1; } else vsHer.head.rotation.x = 0;
-  if (vsGuard.g.visible) vsGuard.arms[1].rotation.x = -1.5 + Math.sin(B.t * 5) * 0.1;
+  vsCrowd.forEach((p, k) => { p.m.opacity = clamp(p.m.opacity + (k < B.crowd ? 1 : -1) * dt * 2.5, 0, 1); p.g.visible = p.m.opacity > 0; p.root.position.y = Math.max(0, Math.sin(B.t * 5 + k * 1.7)) * 0.03; });
+  const fl = Math.floor(B.t / 0.9), ph = B.t / 0.9 - fl; // 有人在拍，閃一下
+  vsFlash.visible = B.crowd > 0 && ph < 0.12; if (vsFlash.visible) { const p = vsCrowd[(fl * 5) % B.crowd]; vsFlash.position.set(p.g.position.x - 0.2, 1.78, -3.1); vsFlash.scale.setScalar(0.75 - ph * 3); }
+  if (B.guard) { // 警衛從下面站上來，把兩個人往外推
+    B.guard = Math.min(1, B.guard + dt * 2.6); const e = 1 - (1 - B.guard) ** 3, out = e * (wide ? 0.4 : 0.22);
+    vsGuard.g.visible = true; vsGuard.g.position.set(0, (e - 1) * 2.2, 0.45); setFace(vsGuard.face, 0.55);
+    vsGuard.arms.forEach((a, i) => { a.rotation.set(-0.25, 0, (i ? 1 : -1) * 1.3 * e); });
+    vsMe.g.position.x -= out; vsHer.g.position.x += out; vsMe.g.rotation.y = 0.75 - e * 0.9; vsHer.g.rotation.y = -0.75 + e * 0.9; vsHer.arms[0].rotation.x = -0.2;
+  }
   vsVein.visible = !B.cry && B.vs > 0.68; vsVein.scale.setScalar(0.24 + Math.sin(B.t * 11) * 0.03);
   vsMe.face.mouth.scale.y = clamp(0.9 - B.you / 70, -0.6, 1);
 }
@@ -2934,7 +2946,7 @@ $('helpCards').innerHTML = Object.values(CARDS).map(c => `<li><b>${c.icon} ${c.n
 try { if (sessionStorage.getItem('pg-again')) { sessionStorage.removeItem('pg-again'); $('go').click(); } } catch { /* 無痕模式 */ }
 
 // 測試用：?debug 可以在 console 操作
-if (location.search.includes('debug')) window.DBG = { FIGHT, changeMood, SIN_OF, sins, GRUDGES, topSins, TITLES, ENDINGS, FEATS, drawCard, cardInfo, showEnd, LAYOUT, crowd, staff, get food() { return food; }, C, renderer, get tech() { return tech; }, get ex() { return ex; }, plants, doAction, get order() { return order && { ...order, name: drinkName(order.want) }; }, G, B, startFight, F, hand, fx, roadCards, useCard, M, her, takePhoto, toggleHand, S, P, H, shops, runShop, endGame, cam: v => { camYaw = v; } };
+if (location.search.includes('debug')) window.DBG = { vsSay, FIGHT, changeMood, SIN_OF, sins, GRUDGES, topSins, TITLES, ENDINGS, FEATS, drawCard, cardInfo, showEnd, LAYOUT, crowd, staff, get food() { return food; }, C, renderer, get tech() { return tech; }, get ex() { return ex; }, plants, doAction, get order() { return order && { ...order, name: drinkName(order.want) }; }, G, B, startFight, F, hand, fx, roadCards, useCard, M, her, takePhoto, toggleHand, S, P, H, shops, runShop, endGame, cam: v => { camYaw = v; } };
 // ?debug&cards：全部的卡一次看完
 if (window.DBG && location.search.includes('cards')) setTimeout(() => {
   const o = document.createElement('div'); o.style.cssText = 'position:fixed;inset:0;z-index:99;overflow:auto;background:#333;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;padding:10px;align-content:start';

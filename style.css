@@ -200,3 +200,4 @@ canvas{display:block}
 #vsOpts .beg{background:#bfe3ff}
 .vsPop.mid{left:50%;translate:-50% 0;top:24%}
 @media (max-width:700px){#vsOpts button{min-height:50px}}
+#vsLine.guard{top:auto;bottom:calc(70px + env(safe-area-inset-bottom))}
