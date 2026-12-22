@@ -812,8 +812,32 @@ function toast(text, cls = '') {
   $('toasts').appendChild(d); while ($('toasts').children.length > 2) $('toasts').firstChild.remove(); setTimeout(() => d.remove(), 1800);
 }
 function setTask(t) { $('task').textContent = t; $('task').classList.toggle('hide', t === '跟著她'); }
+// 翻舊帳：這局真的惹她生氣的事都記著，吵架時照嚴重程度拿出來講
+// why：對應 changeMood 的原因　sorry：認錯時的說法　q：她怎麼罵　o：三個回法
+const GRUDGES = {
+  ex: { why: ['跟前女友打招呼', '裝沒看到被叫住', '愣在原地看她', '躲太慢被看到'], sorry: '看前女友', q: '那個女的到底是誰', o: [['過去式，你是現在式', 2, '……油死了'], ['以前的同學', 1, '同學會那樣看你？'], ['她好像變瘦了', 0, '你說什麼？']] },
+  lazy: { why: ['偷懶被抓'], sorry: '偷坐', q: '你剛剛偷坐，我看到了', o: [['我在幫你占位子', 2, '……那我現在要坐'], ['腳痠，一下下而已', 1, '我穿高跟鞋欸'], ['你眼睛很利欸', 0, '你還有臉講']] },
+  phone: { why: ['滑手機被抓', '在滑手機'], sorry: '滑手機', q: '你剛剛在跟誰聊天', o: [['我媽在問你好不好', 2, '……那你怎麼回'], ['看時間而已', 1, '看時間要打字？'], ['群組啦', 0, '哪個群組，念給我聽']] },
+  face: { why: ['沒有笑'], sorry: '臭臉', q: '我一回頭你臉就很臭', o: [['我在忍住不要一直看你', 2, '……你很噁欸'], ['我天生就長這樣', 1, '你對店員就會笑'], ['逛這麼久誰笑得出來', 0, '所以是我害的？']] },
+  bag: { why: ['袋子掉了', '她發現袋子不見'], sorry: '把袋子甩掉', q: '我的袋子你給我掉在地上', o: [['裡面沒事，我檢查過了', 2, '……真的？'], ['它自己滑下去的', 1, '袋子有腳喔'], ['誰叫你買那麼多', 0, '我花你的錢了嗎']] },
+  lost: { why: ['跟丟了', '人不在'], sorry: '跟丟', q: '你剛剛整個人不見欸', o: [['沒有你我也不知道要去哪', 2, '……少來'], ['人太多了', 1, '人哪裡多'], ['你走太快', 0, '我走太快？']] },
+  bump: { why: ['撞到她'], sorry: '一直撞你', q: '你今天撞我幾次了', o: [['想離你近一點', 2, '……走旁邊就好'], ['不小心的', 1, '每次都不小心'], ['你突然停下來啊', 0, '怪我喔']] },
+  lip: { why: ['選錯了', '拿錯了'], sorry: '搞錯口紅', q: '口紅色號你也可以搞錯', o: [['你擦哪支都好看啊', 2, '……算你會講'], ['店裡燈光怪怪的', 1, '燈很正常'], ['不就都紅色', 0, '都紅色？']] },
+  look: { why: ['選錯', '敷衍', '離太遠'], sorry: '沒認真看你試穿', q: '我試穿你根本沒在看', o: [['有啊，你還轉了一圈', 2, '……你有看喔'], ['有啦有看', 1, '那我穿什麼顏色'], ['每套都差不多', 0, '差不多？']] },
+  words: { why: ['說錯話', '不講話', '沒回答', '答錯'], sorry: '亂回話', q: '我問你話你都亂回', o: [['我怕講錯你不開心', 2, '……我有那麼可怕嗎'], ['我有認真回', 1, '哪一句認真'], ['你問題很多欸', 0, '我問題多？']] },
+  claw: { why: ['放棄了'], sorry: '放棄那隻娃娃', q: '一隻娃娃你也夾不到', o: [['它沒你可愛，不夾了', 2, '……噁心'], ['機台有問題', 1, '別人都夾得到'], ['不然你來夾', 0, '那我要你幹嘛']] },
+  drink: { why: ['買太久', '買錯了', '沒幫她改'], sorry: '買錯飲料', q: '叫你買杯飲料搞成這樣', o: [['我再去排，你坐著等', 2, '……不用啦'], ['店員聽錯了', 1, '你推給店員？'], ['喝起來還不是一樣', 0, '哪裡一樣']] },
+  seat: { why: ['沒找到位子'], sorry: '沒搶到位子', q: '找個位子你都找不到', o: [['下次我先來占', 2, '……你說的喔'], ['全部都坐滿了', 1, '旁邊那桌剛走'], ['你也可以找啊', 0, '我端著兩碗湯欸']] },
+  tech: { why: [], sorry: '跑去玩 3C', q: '你剛剛在 3C 店待多久', o: [['在看你的生日禮物', 2, '……什麼禮物'], ['五分鐘吧', 1, '你再講一次'], ['才玩一下下', 0, '你還真的在玩']] },
+  photo: { why: ['沒幫她拍照'], sorry: '沒幫你拍照', q: '叫你拍張照你就跑掉', o: [['那邊光線比較好', 2, '……那現在去拍'], ['我忘了', 1, '三秒前的事你忘了'], ['你不會自拍喔', 0, '那我要你幹嘛']] },
+};
+const SIN_OF = {}; for (const k in GRUDGES) for (const w of GRUDGES[k].why) SIN_OF[w] = k;
+const sins = {}, sinUsed = new Set(); // 每件事累積讓她多氣
+const addSin = (k, d) => { if (k) sins[k] = (sins[k] || 0) + d; };
+const topSins = () => Object.keys(sins).filter(k => sins[k] > 0).sort((a, b) => sins[b] - sins[a]);
 function changeMood(d, why) {
   if (d < 0 && fx.shield) { fx.shield = false; toast(`${why ? why + '：' : ''}免死金牌擋掉了`, 'good'); return; }
+  if (d < 0) addSin(SIN_OF[why], -d);
   S.mood = clamp(S.mood + d, 0, 100);
   F.react = clamp(-d / 30, -0.35, 0.4);
   if (why) toast(`${why}　怒氣 ${d > 0 ? '-' : '+'}${Math.abs(d)}`, d > 0 ? 'good' : 'bad');
@@ -868,7 +892,7 @@ function updateAsk(dt) {
 const keys = {};
 addEventListener('keydown', e => {
   keys[e.code] = true;
-  if (B.on) { if (B.ask && /^Digit[1234]$/.test(e.code)) B.ask.done(+e.code[5] - 1); if (e.code === 'Space') e.preventDefault(); return; }
+  if (B.on) { if (B.ask && /^Digit[12345]$/.test(e.code)) { const n = +e.code[5]; if (n <= B.ask.n) B.ask.done(n - 1); else if (n === 5 && B.ask.beg) B.ask.done('sorry'); } if (e.code === 'Space') e.preventDefault(); return; }
   if (!e.repeat && S.started && !S.over) {
     if (/^Digit[123]$/.test(e.code)) useCard(+e.code[5] - 1);
     if (e.code === 'Space') clawQuit();
@@ -1895,7 +1919,7 @@ async function techEvent(shop) {
     if (B.n !== fights) { fights = B.n; t = 0; line = 0; } // 吵完一架，重新開始累積
     if (fx.call > S.t) continue;                           // 她在講電話，沒空氣你
     t += lastDt; total += lastDt;
-    S.mood = clamp(S.mood - (1 + t * 0.2) * lastDt, 0, 100); // 待越久漲越快
+    addSin('tech', (1 + t * 0.2) * lastDt); S.mood = clamp(S.mood - (1 + t * 0.2) * lastDt, 0, 100); // 待越久漲越快
     if (there) H.yawOverride = faceToward(P.pos);
     if (line < TECH_LINES.length && t > TECH_LINES[line][0]) { yell(TECH_LINES[line++][1]); F.react = 0.3; }
   }
@@ -1964,7 +1988,7 @@ async function drinkEvent(shop) {
   while (!o.given && t < 60 && !S.over) {
     await nextFrame(); t += lastDt; H.yawOverride = faceToward(P.pos);
     if (!o.got && !asking && t > next && nag < DRINK_NAG.length) { yell(DRINK_NAG[nag++], '她在外面喊'); next = t + 5; }
-    if (t > 36) S.mood = clamp(S.mood - 1.2 * lastDt, 0, 100);
+    if (t > 36) { addSin('drink', 1.2 * lastDt); S.mood = clamp(S.mood - 1.2 * lastDt, 0, 100); }
   }
   if (S.over) return;
   order = null; if (asking) asking.finish(-1);
@@ -2296,7 +2320,7 @@ async function foodEvent(shop) {
     if (t > 16 && !out) { out = true; H.yawOverride = faceToward(P.pos); }
     if (!out) continue;
     H.yawOverride = faceToward(P.pos); her.arms.forEach(a => { a.rotation.x = -1.15; });
-    late += lastDt; S.mood = clamp(S.mood - 1.4 * lastDt, 0, 100);
+    late += lastDt; addSin('seat', 1.4 * lastDt); S.mood = clamp(S.mood - 1.4 * lastDt, 0, 100);
     if (late > nag * 6) yell(FOOD_NAG[nag++ % FOOD_NAG.length], '她端著餐盤');
   }
   if (S.over) return;
@@ -2458,14 +2482,14 @@ async function endGame(kind) {
     P.collapsed = true; P.sitting = null;
     await sleep(900);
     H.yaw = faceToward(P.pos); say('欸你幹嘛……那你先幫我拿一下', 3);
-  } else if (kind === 'hit') {
+  } else if (['hit', 'cry', 'out'].includes(kind)) {
     // 不演過場，直接出結局卡
   } else if (kind === 'mood') {
     say('你自己回家好了。', 3);
   } else {
     say('好啦，打烊了', 3);
   }
-  if (kind !== 'hit') await sleep(2600);
+  if (!['hit', 'cry', 'out'].includes(kind)) await sleep(2600);
   showEnd(kind);
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -2514,9 +2538,13 @@ const TITLES = [
     pose(a, b, g) { a.g.position.set(-0.45, 0, 0.3); a.g.rotation.y = 0.75; tired(a); a.root.position.y = -0.72; a.legs.forEach(l => { l.rotation.x = 1.5; }); a.head.rotation.x = -0.15; lay(a, 0, 0.1, -0.15); lay(a, 1, -2.2, 0.1); bagAt(g, 0, -0.95, 0.2, 0.35, 0.05); bagAt(g, 1, 0.02, 0.2, 0.55, -0.06); stand(b, 0.55, -0.15, -0.3, 0.1); lay(b, 0, 0, -0.25); lay(b, 1, -1.5, 0.75); } },
   { k: 'quick', n: '光速分手', c: '#ffab91', hint: '16:00 以前就把她氣走', end: 'mood', ok: () => S.t <= GAME_SECONDS * 2 / 7, quip: () => `逛了 ${aliveText()}，她就走了`, her: '我叫好車了',
     pose(a, b, g) { stand(a, -0.6, 0, 0.6); tired(a); lay(a, 0, 0, -0.12); lay(a, 1, -1.45, 0.1); stand(b, 0.35, 0.1, 0.5, 0.95); b.head.rotation.y = -0.3; lay(b, 0, -2.5, -0.3); lay(b, 1, -0.6, 0.3); emo(g, '🚕', 0.98, 0.42, 0.75); } },
+  { k: 'cry', n: '吵贏了，女友沒了', c: '#9db8ff', hint: '吵架每一句都秒回，而且句句嘴到', end: 'cry', quip: () => '吵架全勝，她打給她媽了', her: '媽……他兇我',
+    pose(a, b, g) { stand(a, -0.48, 0.1, 0.35, 0.3); a.face.mouth.scale.set(0.7, 0.35, 1); lay(a, 0, -2.6, -0.45); lay(a, 1, -2.6, 0.45); stand(b, 0.5, 0.05, 0.35); tired(b); b.head.rotation.set(0.22, 0.1, 0.12); lay(b, 0, -0.35, 0.1); lay(b, 1, -2.35, -0.12); emo(g, '💧', 0.42, 1.66, 0.13); emo(g, '💧', 0.6, 1.62, 0.13); emo(g, '💧', 0.43, 1.44, 0.1); } },
+  { k: 'out', n: '被請出商場', c: '#8cc3d6', hint: `跟她吵滿 7 輪，還是沒分出勝負`, end: 'out', quip: () => '吵了 7 輪，圍觀的人比特賣還多', her: '兩位，去外面吵',
+    pose(a, b, g) { const p = makeGuard(); g.add(p.g); stand(p, 0, -0.45, 0, 0.55); lay(p, 0, 0, -0.15); lay(p, 1, -1.5, 0.9); stand(a, -0.62, 0.15, -0.6, 0.85); lay(a, 0, -0.95, 0.5); lay(a, 1, -0.95, -0.5); bagAt(g, 0, -0.98, 0.2, 0.4, 0.05); stand(b, 0.62, 0.15, 0.6, 0.95); lay(b, 0, -0.9, 0.55); lay(b, 1, -0.9, -0.55); return p; } },
   // ---- 新成就 ----
-  { k: 'plant', n: '盆栽人', c: '#8bcf7a', hint: '躲在盆栽後面，沒被前女友發現', ok: s => s.hid, quip: () => '前女友走過去了，他還蹲著', her: '這盆栽剛剛在動？', who: 'x',
-    pose(a, b, g, x) { b.g.visible = false; stand(a, -0.42, -0.15, 0.35, 0.15); a.root.position.y = -0.55; a.legs.forEach(l => { l.rotation.x = -1.2; }); a.head.rotation.y = 0.2; lay(a, 0, -0.6, 0.2); lay(a, 1, -0.6, -0.2); cyl(0.34, 0.26, 0.5, mat('#3b3a3c', 0.4), -0.42, 0.25, 0.5, g, 28); for (let k = 0; k < 9; k++) { const f = (k - 4) * 0.2, l = mesh(toyUnit, mat(k % 2 ? '#3f8f4a' : '#57ab5a', 0.8), -0.42 + Math.sin(f) * 0.42, 0.78 + Math.cos(f) * 0.16, 0.5 + (k % 2) * 0.08, g); l.scale.set(0.055, 0.3, 0.03); l.rotation.z = -f * 1.1; } x.g.visible = true; stand(x, 0.6, -0.1, -0.65, 0.42); lay(x, 0, -0.9, 0.5); lay(x, 1, 0, 0.12); } },
+  { k: 'plant', n: '盆栽人', c: '#8bcf7a', hint: '躲在盆栽後面，沒被前女友發現', ok: s => s.hid, quip: () => '前女友走過去了，他還蹲著', her: '這盆栽剛剛在動？',
+    pose(a, b, g, x) { b.g.visible = false; stand(a, -0.42, -0.15, 0.35, 0.15); a.root.position.y = -0.55; a.legs.forEach(l => { l.rotation.x = -1.2; }); a.head.rotation.y = 0.2; lay(a, 0, -0.6, 0.2); lay(a, 1, -0.6, -0.2); cyl(0.34, 0.26, 0.5, mat('#3b3a3c', 0.4), -0.42, 0.25, 0.5, g, 28); for (let k = 0; k < 9; k++) { const f = (k - 4) * 0.2, l = mesh(toyUnit, mat(k % 2 ? '#3f8f4a' : '#57ab5a', 0.8), -0.42 + Math.sin(f) * 0.42, 0.78 + Math.cos(f) * 0.16, 0.5 + (k % 2) * 0.08, g); l.scale.set(0.055, 0.3, 0.03); l.rotation.z = -f * 1.1; } x.g.visible = true; stand(x, 0.6, -0.1, -0.65, 0.42); lay(x, 0, -0.9, 0.5); lay(x, 1, 0, 0.12); return x; } },
   { k: 'oneshot', n: '一夾入魂', c: '#86c5ff', hint: '夾娃娃第一次就夾到她要的', ok: s => s.oneShot, quip: () => '一次就中，老闆的臉都綠了', her: '欸你也太會',
     pose(a, b, g) { const m = new THREE.Group(); clawCabinet(m, '#ffc93c', 3); m.position.set(-0.42, 0, -1.35); m.scale.setScalar(0.86); g.add(m); stand(a, -0.42, 0.35, 0.15, 0); lay(a, 0, -2.85, 0.1); lay(a, 1, -2.85, -0.1); const t = mesh(toyGeoOf(0, 1), toyMat, 0, 2.12, 0.18, a.root); t.scale.setScalar(1.9); stand(b, 0.6, 0.25, -0.35, 0); lay(b, 0, -1.75, 0.28); lay(b, 1, -1.75, -0.28); } },
   { k: 'seat', n: '美食街戰神', c: '#ff9f4a', hint: '餐還沒好就搶到位子', ok: s => s.seat, quip: () => '餐還沒好，位子已經搶到了', her: '你居然搶得到',
@@ -2532,14 +2560,14 @@ const TITLES = [
   { k: 'swing', n: '甩袋高手', c: '#f79a8a', hint: '走太快，把袋子甩掉兩次', ok: s => s.swing >= 2, quip: () => `袋子甩飛 ${Math.max(2, S.stats.swing || 0)} 次，裡面有她的香水`, her: '那是玻璃的！',
     pose(a, b, g) { stand(a, -0.42, 0.1, 0.8); tired(a); a.root.rotation.x = 0.2; a.legs[0].rotation.x = -0.75; a.legs[1].rotation.x = 0.7; lay(a, 0, 1.0, -0.2); lay(a, 1, -1.6, 0.4); bagAt(g, 0, -0.98, 1.5, 0.2, 0.7); bagAt(g, 1, -0.62, 2.02, -0.2, -0.5, 0.9); bagAt(g, 2, 0.12, 0.72, 0.4, -0.9); stand(b, 0.68, -0.1, -0.4, 0.75); b.face.mouth.scale.set(0.8, 1.3, 1); lay(b, 0, -2.5, 0.35); lay(b, 1, -2.5, -0.35); } },
 ];
-const ENDINGS = ['win', 'model', 'cold', 'dead', 'almost', 'lostbf', 'quick', 'hit'].map(k => TITLES.find(t => t.k === k));
+const ENDINGS = ['win', 'model', 'cold', 'dead', 'almost', 'lostbf', 'quick', 'cry', 'out', 'hit'].map(k => TITLES.find(t => t.k === k));
 const FEATS = TITLES.filter(t => !ENDINGS.includes(t));
 const SAVE = 'pg-cards'; // { 卡片代號: 那一局的成績 }，之後在成就紀錄可以重畫
 const loadCards = () => { try { return JSON.parse(localStorage.getItem(SAVE)) || {}; } catch { return {}; } };
 const countText = () => { const g = loadCards(); return `${TITLES.filter(t => g[t.k]).length}/${TITLES.length}`; };
 function cardInfo(t, kind) { // 這局的成績，存下來重畫卡片用
   const m = 14 * 60 + Math.min(420, Math.floor(S.t / GAME_SECONDS * 420)), clock = `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
-  return { q: t.quip(), c: { win: '撐到打烊', dead: `${clock} 倒下`, mood: `${clock} 她先走了`, hit: `${clock} 結束` }[kind],
+  return { q: t.quip(), c: { win: '撐到打烊', dead: `${clock} 倒下`, mood: `${clock} 她先走了`, hit: `${clock} 結束`, cry: `${clock} 她回家了`, out: `${clock} 被請出去` }[kind],
     s: t.k === 'hit' ? '遊戲可以重來，現實不行。保護專線 113' : `最多提 ${S.maxBags} 袋・說錯話 ${S.stats.wrong} 次・偷懶被抓 ${S.stats.caught} 次` };
 }
 function settle(kind) { // 一局一張結局卡，成就可以好幾張
@@ -2562,7 +2590,7 @@ function drawCard(t, info) { // 1080×1350：底色 → 3D 擺拍 → 字
   const a = makePerson({ shirt: '#5b7fb5', pants: '#3a3f55', skin: '#f2c7a0', hair: '#222' }), b = makePerson({ shirt: '#ff8fab', pants: '#fff1c9', skin: '#f6d0b0', hair: '#4a2a1c', female: true });
   const x = makePerson({ female: true, shirt: '#f2b632', pants: '#2b2b30', skin: '#f4d4b8', hair: '#8a5228' }); x.g.visible = false;
   const grp = new THREE.Group(); sc.add(grp, a.g, b.g, x.g, new THREE.HemisphereLight('#ffffff', '#b8a08c', 0.9));
-  t.pose(a, b, grp, x);
+  const talker = t.pose(a, b, grp, x) || b; // 對話框在誰頭上
   const l = new THREE.DirectionalLight('#fff3e0', 2.2); l.position.set(-2.5, 5, 4); l.castShadow = true; l.shadow.mapSize.set(1024, 1024); Object.assign(l.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3 }); l.shadow.normalBias = 0.02; sc.add(l);
   const fl = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.ShadowMaterial({ opacity: 0.25 })); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; sc.add(fl);
   const cam = new THREE.PerspectiveCamera(26, W / Hh, 0.1, 40); cam.position.set(0, 1.5, 9.1); cam.lookAt(0, 1.24, 0);
@@ -2582,7 +2610,7 @@ function drawCard(t, info) { // 1080×1350：底色 → 3D 擺拍 → 字
   text(info.c, 1020, 98, 40, '#222', { align: 'right' });
   text(t.n, W / 2, 270, 170, '#fff', { max: 940, line: 30 });
   if (t.her) { // 她的對話框
-    const w0 = t.who === 'x' ? x : b; w0.g.updateMatrixWorld(true); cam.updateMatrixWorld(); const v = w0.head.localToWorld(new THREE.Vector3(0, 0.22, 0)).project(cam);
+    const w0 = talker; w0.g.updateMatrixWorld(true); cam.updateMatrixWorld(); const v = w0.head.localToWorld(new THREE.Vector3(0, 0.22, 0)).project(cam);
     g.font = `900 46px ${fam}`; const s = t.her, w = g.measureText(s).width + 64, cx = (v.x + 1) / 2 * W, cy = Math.max(395, (1 - v.y) / 2 * Hh - 84), px = Math.min(cx - w / 2, 1030 - w);
     pill(px, cy - 52, w, 88, 44, '#fff', 7);
     g.beginPath(); g.moveTo(cx - 24, cy + 33); g.lineTo(cx, cy + 66); g.lineTo(cx + 20, cy + 33); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 7; g.strokeStyle = '#222'; g.stroke(); g.fillRect(cx - 21, cy + 24, 38, 10);
@@ -2700,17 +2728,18 @@ function vsHit(side, dmg, label) { // side：誰被打
   if (side === 'her') { B.her = Math.max(0, B.her - dmg); B.lunge[0] = 1; } else { B.you = Math.max(0, B.you - dmg); B.lunge[1] = 1; }
   B.shake = Math.min(1, dmg / 25); vsBars(); vsPop(`${label} -${dmg}`, side, side === 'her' ? 'good' : 'bad');
 }
-function vsAsk(opts) { // 2 秒內選一句，回傳 [選了哪個, 花了幾秒]
+function vsAsk(opts, dur = 2, canHit = true, canBeg = false) { // 限時選一句，回傳 [選了哪個, 花了幾秒]
   return new Promise(res => {
     const w = $('vsOpts'); w.innerHTML = ''; const t0 = B.t;
-    const done = i => { if (!B.ask) return; B.ask = null; [...w.children].forEach((b, k) => b.classList.add(k === i ? 'picked' : 'gone')); res([i, B.t - t0]); };
+    const done = i => { if (!B.ask) return; B.ask = null; [...w.children].forEach((b, k) => b.classList.add(k === (i === 'sorry' ? 4 : i) ? 'picked' : 'gone')); res([i, B.t - t0]); };
     opts.forEach((o, i) => {
       const b = document.createElement('button'); b.innerHTML = `<i>${i + 1}</i>${o[0]}`;
       b.onpointerdown = e => { e.stopPropagation(); done(i); }; w.appendChild(b);
     });
-    const hit = document.createElement('button'); hit.className = 'hit'; hit.innerHTML = '<i>4</i>扁她一頓';
-    hit.onpointerdown = e => { e.stopPropagation(); done(3); }; w.appendChild(hit);
-    B.ask = { t0, done };
+    const extra = (cls, html, val) => { const b = document.createElement('button'); b.className = cls; b.innerHTML = html; b.onpointerdown = e => { e.stopPropagation(); done(val); }; w.appendChild(b); };
+    if (canHit) extra('hit', '<i>4</i>扁她一頓', 3);
+    if (canBeg) extra('beg', '<i>5</i>對不起，我錯了', 'sorry');
+    B.ask = { t0, done, dur, n: opts.length + (canHit ? 1 : 0), beg: canBeg };
   });
 }
 // 選了動手：畫面直接切到影片。大愛「療癒果實」《超實用，不再為小事生氣｜證嚴上人》
@@ -2740,53 +2769,89 @@ async function preach() {
   await new Promise(res => { b.onclick = res; });
   clearInterval(timer); removeEventListener('message', onMsg); dropPreach();
 }
+// 圍觀的人和警衛：吵越久人越多
+const vsCrowd = [['#e9b52c', -0.35, 1], ['#2f8f6b', 0.1, 0], ['#7b4fb0', 0.5, 1]].map(([c, x, f], k) => {
+  const p = makePerson({ female: !!f, shirt: c, pants: '#3a3d45', skin: '#f0c9a6', hair: ['#5a3d2b', '#241a16', '#3d2a20'][k] });
+  p.g.position.set(x - 0.08, 0, -2.6 - (k % 2) * 0.3); p.arms[1].rotation.x = -1.7; box(0.12, 0.2, 0.03, '#222', 0, -0.62, 0.08, p.arms[1]); p.g.visible = false; vs.add(p.g); return p;
+});
+function makeGuard() {
+  const p = makePerson({ shirt: '#26345e', pants: '#1d2440', skin: '#e3b48e', hair: '#241a16' });
+  cyl(0.15, 0.16, 0.09, mat('#1d2440', 0.6), 0, 0.15, 0, p.head); box(0.2, 0.02, 0.1, '#111522', 0, 0.12, 0.16, p.head); box(0.06, 0.07, 0.01, '#ffd23f', 0.09, 1.3, 0.14, p.root); return p;
+}
+const vsGuard = makeGuard(); vsGuard.g.visible = false; vs.add(vsGuard.g);
+const FIGHT_ROUNDS = 7; // 吵滿幾輪沒勝負，警衛來請人
+function vsSay(text, cls, tag) { const e = $('vsLine'); e.textContent = text; if (tag) { const s = document.createElement('small'); s.textContent = tag; e.prepend(s); } e.className = cls; }
+function closeFight() { $('vsBig').className = ''; $('vs').classList.add('hide'); document.body.classList.remove('fighting'); B.on = false; dropPreach(); }
+async function vsSorry() { // 認錯：要說得出她最氣哪一件
+  const real = topSins(), ans = real[0], rest = [...real.slice(1, 3), ...mix(Object.keys(GRUDGES).filter(k => !real.includes(k)))].slice(0, 2);
+  vsSay('對不起，我錯了', 'you'); S.lastLine = '對不起，我錯了'; await bwait(1);
+  vsSay('那你說，你錯在哪', 'her'); B.talk = 0.9; await bwait(0.9);
+  const list = mix([ans, ...rest]), [i] = await vsAsk(list.map(k => [`我不該${GRUDGES[k].sorry}`]), 4, false);
+  if (i >= 0) { S.lastLine = `我不該${GRUDGES[list[i]].sorry}`; vsSay(S.lastLine, 'you'); await bwait(0.9); }
+  if (list[i] === ans) { sins[ans] = 0; B.v = 0.4; vsSay('……知道就好', 'her'); return true; }
+  B.v = 1; B.talk = 1; vsHit('you', 45, '認錯人生');
+  vsSay(i < 0 ? '你連錯在哪都不知道' : real.includes(list[i]) ? '那件我都忘了，現在更氣' : '等一下，你還做了這個？', 'her'); await bwait(1.7); return false;
+}
 async function startFight() {
   closeDemo(); loadPreach();
-  B.on = true; B.t = 0; B.waits = []; B.n++; B.ask = null;
+  B.on = true; B.t = 0; B.waits = []; B.n++; B.ask = null; B.cry = false;
   B.you = 100; B.max = B.her = 100 + (B.n - 1) * 25; B.v = 1;
   for (const k in keys) keys[k] = false; M.held.phone = M.held.smile = false;
   joy.id = null; endLook(); joy.x = joy.y = 0; joy.far = false; $('joy').style.display = 'none';
   document.body.classList.add('fighting'); $('vs').classList.remove('hide');
   $('vsLine').className = ''; $('vsLine').textContent = ''; $('vsOpts').innerHTML = ''; $('vsBar').style.width = '0'; vsBars();
+  vsCrowd.forEach(p => { p.g.visible = false; }); vsGuard.g.visible = false;
   $('vsBig').textContent = 'VS'; $('vsBig').className = 'slam';
-  await bwait(1.3); $('vsBig').className = '';
-  while (B.you > 0 && B.her > 0) {
-    if (!B.deck.length) B.deck = [...FIGHT].sort(() => Math.random() - 0.5);
-    const [q, ...o] = B.deck.pop(), opts = o.sort(() => Math.random() - 0.5);
+  vsSay(B.n > 1 ? '她這次更難吵' : '先把她的火力扣光就贏', 'you');
+  await bwait(B.n > 1 ? 1.4 : 2.2); $('vsBig').className = '';
+  let round = 0, perfect = true, peace = false, begged = false;
+  while (B.you > 0 && B.her > 0 && round < FIGHT_ROUNDS) {
+    round++;
+    vsCrowd.forEach((p, k) => { p.g.visible = round > 2 + k; });
+    if (round === FIGHT_ROUNDS - 1) { vsGuard.g.visible = true; vsGuard.g.position.set(0, 0, -1.5); vsPop('警衛走過來了', 'mid', 'bad'); }
+    const old = topSins().find(k => !sinUsed.has(k)); let q, o; // 先翻舊帳，翻完才吵別的
+    if (old) { sinUsed.add(old); q = GRUDGES[old].q; o = GRUDGES[old].o; }
+    else { if (!B.deck.length) B.deck = mix([...FIGHT]); [q, ...o] = B.deck.pop(); }
+    const opts = mix([...o]);
     $('vsOpts').innerHTML = ''; $('vsBar').style.width = '100%';
-    $('vsLine').textContent = q; $('vsLine').className = 'her'; B.talk = 1.1; B.v = Math.max(B.v, 0.75);
+    vsSay(q, 'her', old && '翻舊帳'); B.talk = 1.1; B.v = Math.max(B.v, 0.75);
     await bwait(1.2); // 先聽她講完，再開始倒數
-    const [i, sec] = await vsAsk(opts);
-    if (i < 0) { S.lastLine = '……'; vsHit('you', 20, '沒回話'); $('vsLine').textContent = '你又不講話了'; B.talk = 0.8; await bwait(1.3); continue; }
+    const beg = !begged && B.you <= 50 && topSins().length > 0;
+    const [i, sec] = await vsAsk(opts, 2, true, beg);
+    if (i === 'sorry') { begged = true; perfect = false; if (await vsSorry()) { peace = true; break; } continue; }
+    if (i < 0) { perfect = false; S.lastLine = '……'; vsHit('you', 20, '沒回話'); vsSay('你又不講話了', 'her'); B.talk = 0.8; await bwait(1.3); continue; }
     if (i === 3) { // 直接切影片，看完直接結束
-      await preach();
-      $('vs').classList.add('hide'); document.body.classList.remove('fighting'); B.on = false; S.lastLine = '我冷靜了'; return endGame('hit');
+      await preach(); closeFight(); S.lastLine = '我冷靜了'; return endGame('hit');
     }
-    const [text, lv, back] = opts[i]; S.lastLine = text;
-    $('vsLine').textContent = text; $('vsLine').className = 'you';
+    const [text, lv, back] = opts[i], quick = sec < 1.2; S.lastLine = text;
+    if (lv < 2 || !quick) perfect = false;
+    vsSay(text, 'you');
     await bwait(0.45);
-    if (lv === 2) { const quick = sec < 1; vsHit('her', quick ? 36 : 26, quick ? '秒回' : '嘴到了'); B.v = 0.45; }
+    if (lv === 2) { vsHit('her', quick ? 36 : 26, quick ? '秒回' : '嘴到了'); B.v = 0.45; }
     else if (lv === 1) { vsHit('her', 8, '普通'); }
     else { vsHit('you', 28, '踩雷'); B.v = 1; }
     await bwait(0.5);
-    $('vsLine').textContent = back; $('vsLine').className = 'her'; B.talk = 0.8;
+    vsSay(back, 'her'); B.talk = 0.8;
     if (lv === 1) vsHit('you', 8, '被回嗆');
     await bwait(1.2);
   }
-  const won = B.her <= 0; $('vsOpts').innerHTML = ''; $('vsBar').style.width = '0';
-  $('vsBig').textContent = won ? '吵贏了' : '吵輸了'; $('vsBig').className = 'slam word';
-  $('vsLine').textContent = won ? '好啦，不跟你吵了' : '我自己逛'; $('vsLine').className = 'her'; B.v = won ? 0.3 : 1;
-  await bwait(2);
-  $('vsBig').className = ''; $('vs').classList.add('hide'); document.body.classList.remove('fighting'); B.on = false;
-  dropPreach();
-  if (!won) return endGame('mood');
-  S.stats.fightWon = true;
+  $('vsOpts').innerHTML = ''; $('vsBar').style.width = '0';
+  const big = t => { $('vsBig').textContent = t; $('vsBig').className = 'slam word'; };
+  if (peace) { // 認錯成功：不用分手，但她還有點氣
+    big('和好了'); await bwait(1.8); closeFight(); S.stats.sorry = true;
+    S.mood = 40; F.react = 0; say('下次再這樣你試試看', 2.8); toast('認錯成功　怒氣降到 60', 'good'); return;
+  }
+  if (B.you <= 0) { big('吵輸了'); vsSay('我自己逛', 'her'); B.v = 1; await bwait(2); closeFight(); return endGame('mood'); }
+  if (B.her > 0) { vsGuard.g.visible = true; big('出去'); vsSay('兩位，麻煩去外面吵', 'guard'); await bwait(2.6); closeFight(); return endGame('out'); }
+  S.stats.fightWon = true; big('吵贏了');
+  if (perfect) { B.cry = true; vsSay('…………', 'her'); await bwait(1.5); $('vsBig').className = ''; vsSay('媽……他兇我', 'her'); await bwait(2.4); closeFight(); return endGame('cry'); }
+  vsSay('好啦，不跟你吵了', 'her'); B.v = 0.3; await bwait(2); closeFight();
   S.mood = 50; F.react = 0; say('走啦，繼續逛', 2.5); toast('吵贏了　怒氣降到 50', 'good');
 }
 function updateFight(dt) {
   B.t += dt;
   if (B.ask) {
-    const p = (B.t - B.ask.t0) / 2; $('vsBar').style.width = Math.max(0, 1 - p) * 100 + '%';
+    const p = (B.t - B.ask.t0) / B.ask.dur; $('vsBar').style.width = Math.max(0, 1 - p) * 100 + '%';
     if (p >= 1) B.ask.done(-1);
   }
   const ready = B.waits.filter(w => w.t <= B.t); B.waits = B.waits.filter(w => w.t > B.t); ready.forEach(w => w.r());
@@ -2804,10 +2869,12 @@ function updateFight(dt) {
   vsHer.arms[1].rotation.z = 0.5; vsHer.arms[1].rotation.x = 0.1;
   vsMe.arms.forEach((a, i) => { a.rotation.x = -0.5 - B.lunge[0] * 0.9; a.rotation.z = (i ? 1 : -1) * 0.35; });
   setFace(vsHer.face, B.vs = (B.vs ?? 1) + (B.v - (B.vs ?? 1)) * Math.min(1, dt * 6));
-  vsVein.visible = B.vs > 0.68; vsVein.scale.setScalar(0.24 + Math.sin(B.t * 11) * 0.03);
+  if (B.cry) { tired(vsHer); vsHer.head.rotation.x = 0.25; vsHer.arms[1].rotation.x = -2.3; vsHer.arms[1].rotation.z = -0.1; } else vsHer.head.rotation.x = 0;
+  if (vsGuard.g.visible) vsGuard.arms[1].rotation.x = -1.5 + Math.sin(B.t * 5) * 0.1;
+  vsVein.visible = !B.cry && B.vs > 0.68; vsVein.scale.setScalar(0.24 + Math.sin(B.t * 11) * 0.03);
   vsMe.face.mouth.scale.y = clamp(0.9 - B.you / 70, -0.6, 1);
 }
-if (new URLSearchParams(location.search).get('jump') === 'fight') $('go').addEventListener('click', () => { S.mood = 0; });
+if (new URLSearchParams(location.search).get('jump') === 'fight') $('go').addEventListener('click', () => { addSin('lazy', 24); addSin('ex', 35); addSin('lip', 10); S.mood = 0; });
 
 let lastDt = 0, prev = performance.now();
 function loop(now) {
@@ -2867,7 +2934,7 @@ $('helpCards').innerHTML = Object.values(CARDS).map(c => `<li><b>${c.icon} ${c.n
 try { if (sessionStorage.getItem('pg-again')) { sessionStorage.removeItem('pg-again'); $('go').click(); } } catch { /* 無痕模式 */ }
 
 // 測試用：?debug 可以在 console 操作
-if (location.search.includes('debug')) window.DBG = { TITLES, ENDINGS, FEATS, drawCard, cardInfo, showEnd, LAYOUT, crowd, staff, get food() { return food; }, C, renderer, get tech() { return tech; }, get ex() { return ex; }, plants, doAction, get order() { return order && { ...order, name: drinkName(order.want) }; }, G, B, startFight, F, hand, fx, roadCards, useCard, M, her, takePhoto, toggleHand, S, P, H, shops, runShop, endGame, cam: v => { camYaw = v; } };
+if (location.search.includes('debug')) window.DBG = { FIGHT, changeMood, SIN_OF, sins, GRUDGES, topSins, TITLES, ENDINGS, FEATS, drawCard, cardInfo, showEnd, LAYOUT, crowd, staff, get food() { return food; }, C, renderer, get tech() { return tech; }, get ex() { return ex; }, plants, doAction, get order() { return order && { ...order, name: drinkName(order.want) }; }, G, B, startFight, F, hand, fx, roadCards, useCard, M, her, takePhoto, toggleHand, S, P, H, shops, runShop, endGame, cam: v => { camYaw = v; } };
 // ?debug&cards：全部的卡一次看完
 if (window.DBG && location.search.includes('cards')) setTimeout(() => {
   const o = document.createElement('div'); o.style.cssText = 'position:fixed;inset:0;z-index:99;overflow:auto;background:#333;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;padding:10px;align-content:start';
