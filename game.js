@@ -1989,7 +1989,7 @@ async function orderAtCounter() {
   await wait(1); // 改單
   if (S.over || order !== o || o.given) return;
   const next = tweak(o.want, 1), k = next.findIndex((v, i) => v !== o.want[i]);
-  const a = await ask(`她傳訊息：「${DRINK_SLOTS[k][o.want[k]]}可以改成${DRINK_SLOTS[k][next[k]]}嗎」`, [{ label: '重排一次（體力 -15）' }, { label: '直接拿這杯（怒氣 +12）' }], 6);
+  const a = await ask(`她傳訊息：「${DRINK_SLOTS[k][o.want[k]]}可以改成${DRINK_SLOTS[k][next[k]]}嗎」`, [{ label: '重排一次（體力 -15）' }, { label: '直接拿這杯（怒氣 +17）' }], 6);
   if (S.over || order !== o) return;
   if (a === 0) { S.stamina = Math.max(1, S.stamina - 15); o.want = o.got = next; toast('重買了一杯　體力 -15'); }
   else { o.refused = true; changeMood(-12, '沒幫她改'); S.lastLine = '已經做好了啦'; }
