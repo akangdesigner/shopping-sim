@@ -118,3 +118,8 @@ canvas{display:block}
 #demo p { margin: 6px 0 0; color: #bbb; font-size: 12px; text-align: center; }
 #demoSay { position: absolute; inset: 10px; pointer-events: none; }
 #demoSay div { position: absolute; left: 0; right: 0; margin: 0 auto; width: max-content; max-width: 250px; background: #fff; color: #222; border: 3px solid #222; border-radius: 16px; padding: 12px 18px; font-weight: 800; font-size: 24px; }
+
+/* 飲料店菜單：8 杯長得很像 */
+#ask.menu { width: min(620px, 96vw); bottom: auto; top: 50%; transform: translate(-50%, -50%); }
+#ask.menu #askOpts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#ask.menu #askOpts button { font-size: 15px; line-height: 1.35; padding: 10px 8px; }

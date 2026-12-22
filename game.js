@@ -608,7 +608,7 @@ function addBags(n, why) {
 let asking = null;
 function ask(q, opts, time = 4, cfg = {}) {
   return new Promise(resolve => {
-    const box = $('ask'); box.classList.remove('hide');
+    const box = $('ask'); box.classList.remove('hide'); box.classList.toggle('menu', !!cfg.menu);
     $('askQ').textContent = q;
     const wrapEl = $('askOpts'); wrapEl.innerHTML = '';
     const btns = opts.map((o, idx) => {
@@ -866,12 +866,16 @@ function nearestLip() {
 function findAction() {
   if (P.collapsed) return [null];
   if (tech && !P.sitting) { const tb = nearTable(); if (G.on) return ['drop', tb, '放']; if (tb) return ['demo', tb, '試玩']; }
+  if (order && !P.sitting && !asking) {
+    if (!order.got && Math.hypot(P.pos.x - order.shop.side * (CORR_HALF + 7.5), P.pos.z - order.shop.zc) < 2.2) return ['order', null, '點餐'];
+    if (order.got && distToHer() < 2) return ['giveOrder', null, '飲料給她'];
+  }
   if (H.photo && !P.sitting) return ['photo', null, '拍照'];
   if (findTask && !P.sitting) { const it = nearestLip(); if (it) return ['takeLip', it, '拿這支']; }
   if (P.sitting) return ['stand', null, '站起來'];
   for (const d of dropped) if (d.pos.distanceTo(P.pos) < 1.6) return ['pickup', d, '撿袋子'];
   if (M.drink && her.g.visible && distToHer() < 2) return ['give', null, '飲料給她'];
-  if (!M.drink) for (const sh of shops) if (sh.kind === 'drink' && !(sh.sold > S.t) && Math.hypot(P.pos.x - sh.side * (CORR_HALF + 7.5), P.pos.z - sh.zc) < 2) return ['buy', sh, '買飲料'];
+  if (!M.drink && !order) for (const sh of shops) if (sh.kind === 'drink' && !(sh.sold > S.t) && Math.hypot(P.pos.x - sh.side * (CORR_HALF + 7.5), P.pos.z - sh.zc) < 2) return ['buy', sh, '買飲料'];
   for (const b of benches) if (b.pos.distanceTo(P.pos) < 1.8) return ['sit', b, '坐下'];
   if (M.hand) return ['hand', null, '放手'];
   if (M.drink) return ['drink', null, '喝掉'];
@@ -885,6 +889,8 @@ function doAction() {
   if (actionKind === 'hand') return toggleHand();
   if (actionKind === 'drink') return drinkIt();
   if (actionKind === 'phone') { M.held.phone = true; return; }
+  if (actionKind === 'order') return orderAtCounter();
+  if (actionKind === 'giveOrder') { order.given = true; return; }
   if (actionKind === 'demo') return openDemo();
   if (actionKind === 'drop') return dropBlock();
   if (actionKind === 'buy') { M.drink = pick(DRINKS); actionTarget.sold = S.t + 40; toast(`買了「${M.drink[0]}」，拿去給她`, 'good'); return; }
@@ -1159,6 +1165,8 @@ function updateHer(dt) {
 }
 
 function decideAtDoor(i) {
+  const ds = [-1, 1].map(s => shopAt(s, i)).find(x => x.kind === 'drink' && !x.visited);
+  if (ds) { drinkEvent(ds); return; }
   if ([-1, 1].some(s => shopAt(s, i).kind === 'tech' && !shopAt(s, i).visited)) { // 她在對面看櫥窗，讓你有機會溜進 3C 店
     const ts = shopAt(-1, i).kind === 'tech' ? -1 : 1;
     H.state = 'window'; H.timer = 5; H.windowYaw = ts > 0 ? -Math.PI / 2 : Math.PI / 2; say('欸這個好可愛'); return;
@@ -1503,7 +1511,7 @@ function updateTech() {
   if (sh && sh.kind === 'tech' && !sh.visited && Math.abs(P.pos.x - sh.fx) > 0.7) techEvent(sh);
 }
 const TECH_LINES = [[5, '好了沒'], [8, '欸'], [11, '你慢慢看啊'], [14, '這個家裡不是有嗎'], [17, '沒關係我自己逛'], [20, '你乾脆住這裡']];
-function yell(line) { // 她不在畫面裡時也要聽得到
+function yell(line, from = '門口傳來') { // 她不在畫面裡時也要聽得到
   say(line, 3);
   if (G.on) { // 玩到一半，她的話直接蓋在螢幕上
     const d = document.createElement('div'); d.textContent = line;
@@ -1511,7 +1519,7 @@ function yell(line) { // 她不在畫面裡時也要聽得到
     $('demoSay').appendChild(d); setTimeout(() => d.remove(), 3500); return;
   }
   const p = herHead().project(camera);
-  if (p.z > 1 || Math.abs(p.x) > 0.95) toast(`門口傳來：「${line}」`, 'bad');
+  if (p.z > 1 || Math.abs(p.x) > 0.95) toast(`${from}：「${line}」`, 'bad');
 }
 async function techEvent(shop) {
   const s = shop.side, inside = () => (P.pos.x - shop.fx) * s > -0.3 && P.pos.z > shop.z1 && P.pos.z < shop.z2;
@@ -1542,6 +1550,76 @@ async function techEvent(shop) {
   H.yawOverride = null; setTask('跟著她');
   await herWalkTo([V(0, 0, shop.zc + H.dir * 1.5)]);
   H.lastDoor = shop.i; H.state = 'walk';
+}
+
+// ---------- 飲料店：背超長名稱，菜單 8 選 1 ----------
+let order = null, orderN = 0;
+const DRINK_SLOTS = [ // 每一格都是長得很像的詞
+  ['厚乳', '厚奶', '厚切'], ['雲朵', '雲頂', '雲霧'], ['芋泥', '芋圓', '芋頭'], ['波波', '啵啵', '波霸'],
+  ['黑糖', '黑磚', '黑爵'], ['珍珠', '真珠', '珍豬'], ['鮮奶茶', '鮮奶綠', '奶蓋茶'], ['半糖', '微糖', '三分糖'], ['少冰', '微冰', '去冰'],
+];
+const drinkName = c => { let a = '', b = ''; c.forEach((v, k) => { if (v >= 0) k < 7 ? a += DRINK_SLOTS[k][v] : b += DRINK_SLOTS[k][v]; }); return b ? `${a}　${b}` : a; };
+function tweak(c, n) { // 隨機換掉 n 個詞
+  const o = [...c], ks = c.map((v, k) => k).filter(k => c[k] >= 0).sort(() => Math.random() - 0.5).slice(0, n);
+  for (const k of ks) o[k] = (o[k] + (Math.random() < 0.5 ? 1 : 2)) % 3;
+  return o;
+}
+function drinkMenu(want) { // 正確的一杯＋7 杯只差一兩個詞的
+  const list = [want], seen = new Set([drinkName(want)]);
+  while (list.length < 8) { const c = tweak(want, list.length < 5 ? 1 : 2), n = drinkName(c); if (!seen.has(n)) { seen.add(n); list.push(c); } }
+  return list.sort(() => Math.random() - 0.5);
+}
+async function orderAtCounter() {
+  const o = order; if (!o || o.got || asking) return;
+  const list = drinkMenu(o.want);
+  const idx = await ask('店員：「請問要哪一杯？」', list.map(c => ({ label: drinkName(c) })), 14, { menu: true });
+  if (S.over || order !== o) return;
+  o.got = idx < 0 ? list.find(c => c !== o.want) : list[idx];
+  if (idx < 0) toast('後面的人在催，店員隨便做了一杯', 'bad'); else toast('拿到了，拿去給她', 'good');
+  setTask('把飲料拿給她');
+  if (Math.random() > 0.5) return;
+  await wait(1); // 改單
+  if (S.over || order !== o || o.given) return;
+  const next = tweak(o.want, 1), k = next.findIndex((v, i) => v !== o.want[i]);
+  const a = await ask(`她傳訊息：「${DRINK_SLOTS[k][o.want[k]]}可以改成${DRINK_SLOTS[k][next[k]]}嗎」`, [{ label: '重排一次（體力 -15）' }, { label: '直接拿這杯（怒氣 +12）' }], 6);
+  if (S.over || order !== o) return;
+  if (a === 0) { S.stamina = Math.max(1, S.stamina - 15); o.want = o.got = next; toast('重買了一杯　體力 -15'); }
+  else { o.refused = true; changeMood(-12, '沒幫她改'); S.lastLine = '已經做好了啦'; }
+}
+const DRINK_NAG = ['旁邊那個人的芋圓好像也不錯', '不要買成黑磚那個喔', '你記得嗎？', '上次你買成厚切', '是不是很多人排', '欸你在種茶喔'];
+async function drinkEvent(shop) {
+  shop.visited = true; H.state = 'event'; H.yawOverride = faceToward(P.pos);
+  say('我想喝飲料', 2); setTask('過去聽她要喝什麼');
+  await waitPlayerNear(5, shop.name); if (S.over) return;
+  setTask('背起來，她只講一次');
+  await wait(1.2); if (S.over) return;
+  H.yawOverride = faceToward(P.pos);
+  const use = [[0, 1, 2, 3, 4, 5, 6, 7], [0, 1, 2, 3, 4, 5, 6, 7, 8]][Math.min(1, orderN++)];
+  const want = DRINK_SLOTS.map((_, k) => use.includes(k) ? Math.floor(Math.random() * 3) : -1);
+  say(`我要${drinkName(want)}`, 2.2 + use.length * 0.3);
+  await wait(2.4 + use.length * 0.3); if (S.over) return;
+  const o = order = { shop, want, got: null, given: false, refused: false };
+  setTask(`去「${shop.name}」櫃檯點她要的`);
+  let t = 0, next = 3, nag = 0;
+  while (!o.given && t < 60 && !S.over) {
+    await nextFrame(); t += lastDt; H.yawOverride = faceToward(P.pos);
+    if (!o.got && !asking && t > next && nag < DRINK_NAG.length) { yell(DRINK_NAG[nag++], '她在外面喊'); next = t + 5; }
+    if (t > 30) S.mood = clamp(S.mood - 1.2 * lastDt, 0, 100);
+  }
+  if (S.over) return;
+  order = null; if (asking) asking.finish(-1);
+  setTask('跟著她');
+  if (!o.given) { changeMood(-15, '買太久'); say('算了我不渴了', 2.5); S.stats.wrong++; }
+  else if (!o.refused || drinkName(o.got) !== drinkName(o.want)) {
+    const bad = o.got.map((v, k) => k).filter(k => o.got[k] !== o.want[k]);
+    if (!bad.length) { changeMood(12, '一字不差'); say('你居然背得起來', 2.8); S.stats.right++; S.lastLine = drinkName(o.want); }
+    else {
+      changeMood(bad.length > 1 ? -16 : -10, '買錯了'); S.stats.wrong++; S.lastLine = '喝起來不是一樣嗎';
+      say(`我說${DRINK_SLOTS[bad[0]][o.want[bad[0]]]}，這是${DRINK_SLOTS[bad[0]][o.got[bad[0]]]}`, 3.2);
+    }
+  } else say('喔。', 2);
+  await wait(2); if (S.over) return;
+  H.yawOverride = null; H.lastDoor = shop.i; H.state = 'walk';
 }
 
 // ---------- 走廊問題 ----------
@@ -1653,7 +1731,8 @@ function updateHUD(dt) {
     bubbleT -= dt;
     const p = herHead().setY(2.45).project(camera);
     if (p.z < 1) {
-      const x = clamp((p.x + 1) / 2 * innerWidth, 70, innerWidth - 70);
+      const half = Math.max(70, $('bubble').offsetWidth / 2 + 8);
+      const x = clamp((p.x + 1) / 2 * innerWidth, half, Math.max(half, innerWidth - half));
       const y = clamp((1 - p.y) / 2 * innerHeight, 140, innerHeight - 40);
       $('bubble').style.left = x + 'px'; $('bubble').style.top = y + 'px';
       $('bubble').style.display = 'block';
@@ -1910,7 +1989,7 @@ $('go').addEventListener('click', () => {
   // 試玩跳關：?jump=beauty / clothes / shoes
   const jump = new URLSearchParams(location.search).get('jump');
   const sh = ENTERABLE.has(jump) && shops.find(x => x.kind === jump);
-  const tj = jump === 'tech' && shops.find(x => x.kind === 'tech');
+  const tj = ['tech', 'drink'].includes(jump) && shops.find(x => x.kind === jump);
   if (tj) { H.pos.set(0, 0, tj.zc + 1.5); P.pos.set(0, 0, tj.zc + 6); S.stamina = 40; }
   if (sh) {
     H.lastDoor = sh.i; H.pos.set(sh.side * 2, 0, sh.zc); P.pos.set(0, 0, sh.zc + 4);
@@ -1920,4 +1999,4 @@ $('go').addEventListener('click', () => {
 $('again').addEventListener('click', () => location.reload());
 
 // 測試用：?debug 可以在 console 操作
-if (location.search.includes('debug')) window.DBG = { get tech() { return tech; }, G, B, startFight, F, hand, fx, roadCards, useCard, M, her, takePhoto, toggleHand, S, P, H, shops, runShop, endGame, cam: v => { camYaw = v; } };
+if (location.search.includes('debug')) window.DBG = { get tech() { return tech; }, get order() { return order && { ...order, name: drinkName(order.want) }; }, G, B, startFight, F, hand, fx, roadCards, useCard, M, her, takePhoto, toggleHand, S, P, H, shops, runShop, endGame, cam: v => { camYaw = v; } };
