@@ -134,3 +134,14 @@ canvas{display:block}
 @media (pointer: fine) and (min-width: 900px) {
   #btns { right: auto; left: calc(50% + 230px); bottom: 30px; }
 }
+
+/* 吵架選動手 → 勸世影片 */
+#vsOpts { flex-wrap: wrap; }
+#vsOpts button.hit { flex: 1 0 100%; min-height: 46px; background: #2b2b30; color: #ff8a80; font-size: 17px; }
+#preach { position: fixed; inset: 0; z-index: 40; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 16px; }
+#preachBox { width: min(1000px, 96vw, 118vh); aspect-ratio: 16 / 9; background: #111; }
+#preachBox iframe { width: 100%; height: 100%; border: 0; display: block; }
+#preach p { margin: 0; color: #aaa; font-size: 13px; text-align: center; } #preach a { color: #ddd; }
+#calm { border: 0; border-radius: 12px; padding: 12px 28px; font: 800 17px "PingFang TC","Noto Sans TC",sans-serif; background: #ffd23f; color: #222; }
+#calm:disabled { background: #444; color: #aaa; }
+@media (max-width: 700px) { #vsOpts { flex-wrap: nowrap; } #vsOpts button.hit { flex: none; min-height: 44px; } }

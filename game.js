@@ -407,6 +407,61 @@ function buildShop(side, i, kind) {
     cyl(0.02, 0.02, 1.5, FRAME, ix(6.3), 0.75, zc - 4.4); cyl(0.18, 0.18, 0.02, FRAME, ix(6.3), 0.01, zc - 4.4);
     label('男友休息區', 1.5, ix(6.26), 1.6, zc - 4.4);
     shop.booth = { curtain, in: V(ix(10.9), 0, zc), out: V(ix(8.7), 0, zc) };
+  } else if (kind === 'drink') {
+    // 櫃檯、封膜機、收銀機
+    solid(1.0, 1.05, 5.4, mat('#f4f1ea', 0.35), ix(8.6), 0.525, zc); box(1.1, 0.06, 5.5, mat('#8a5a35', 0.4), ix(8.6), 1.08, zc);
+    box(0.02, 0.5, 5.3, mat('#5aa469', 0.5), ix(8.08), 0.6, zc);
+    box(0.42, 0.6, 0.42, mat('#d9dcdf', 0.25, 0.5), ix(8.7), 1.41, zc + 1.9); box(0.3, 0.1, 0.3, mat('#d7263d', 0.4), ix(8.7), 1.76, zc + 1.9);
+    box(0.3, 0.26, 0.36, FRAME, ix(8.6), 1.24, zc - 0.9);
+    const cup = (x, y, z, c) => { cyl(0.07, 0.052, 0.2, mat(c, 0.25), x, y + 0.1, z); cyl(0.073, 0.073, 0.012, mat('#ffffff', 0.4), x, y + 0.206, z); cyl(0.009, 0.009, 0.14, mat('#e2574c', 0.5), x, y + 0.27, z, curParent, 8); };
+    ['#c69a6b', '#b9a3cf', '#8a5a3b', '#d88a4a', '#9dbb6a'].forEach((c, k) => cup(ix(8.4), 1.11, zc + 0.1 + k * 0.24, c));
+    for (let k = 0; k < 3; k++) cyl(0.075, 0.06, 0.55 + k * 0.12, mat('#fbfbf8', 0.4), ix(8.75), 1.38 + k * 0.06, zc - 1.7 - k * 0.2); // 疊起來的空杯
+    // 後面的工作檯和茶桶
+    solid(0.8, 0.95, 8, mat('#cfd3d6', 0.25, 0.4), ix(11.35), 0.475, zc);
+    for (let k = 0; k < 6; k++) { const z = zc - 3 + k * 1.2; cyl(0.24, 0.24, 0.62, mat('#dfe3e6', 0.18, 0.7), ix(11.35), 1.26, z); cyl(0.25, 0.25, 0.05, mat('#2f3336', 0.4), ix(11.35), 1.6, z); box(0.08, 0.06, 0.05, FRAME, ix(11.07), 1.05, z); }
+    // 大菜單
+    const menu = canvasTex(1536, 420, (g, w, h) => {
+      g.fillStyle = '#21422c'; g.fillRect(0, 0, w, h); g.textBaseline = 'middle';
+      const A = ['厚乳', '厚奶', '厚切'], Bb = ['雲朵', '雲頂', '雲霧'], C = ['芋泥', '芋圓', '芋頭'], D = ['波波', '啵啵', '波霸'], E = ['鮮奶茶', '鮮奶綠', '奶蓋茶'];
+      for (let k = 0; k < 24; k++) {
+        const x = 40 + Math.floor(k / 6) * 376, y = 104 + (k % 6) * 54;
+        g.fillStyle = '#fdf6e3'; g.textAlign = 'left'; g.font = '600 27px "PingFang TC","Noto Sans TC",sans-serif';
+        g.fillText(A[k % 3] + Bb[(k >> 1) % 3] + C[(k * 2 + (k >> 2)) % 3] + D[(k >> 2) % 3] + E[(k + (k >> 3)) % 3], x, y);
+        g.fillStyle = '#ffd23f'; g.textAlign = 'right'; g.fillText(65 + (k * 7) % 30, x + 350, y);
+      }
+      g.fillStyle = '#ffd23f'; g.textAlign = 'center'; g.font = '800 40px "PingFang TC","Noto Sans TC",sans-serif'; g.fillText('今日菜單（每杯都不一樣）', w / 2, 44);
+    });
+    const mb = mesh(new THREE.PlaneGeometry(7.6, 2.08), new THREE.MeshBasicMaterial({ map: menu, toneMapped: false }), ix(11.82), 2.78, zc, curParent, false); mb.rotation.y = -s * Math.PI / 2;
+    for (const dz of [-6, 6]) { // 站著喝的小圓桌
+      addCollider(ix(4.5) - 0.45, ix(4.5) + 0.45, zc + dz - 0.45, zc + dz + 0.45, 1);
+      cyl(0.5, 0.5, 0.05, mat('#8a5a35', 0.4), ix(4.5), 1.02, zc + dz); cyl(0.04, 0.04, 1, FRAME, ix(4.5), 0.5, zc + dz); cyl(0.3, 0.3, 0.03, FRAME, ix(4.5), 0.02, zc + dz);
+      cup(ix(4.5) - 0.12, 1.05, zc + dz, '#c69a6b'); cup(ix(4.5) + 0.15, 1.05, zc + dz + 0.1, '#b9a3cf');
+    }
+  } else if (kind === 'tech') {
+    solid(1.1, 1.0, 4, mat('#23262e', 0.35), ix(8.5), 0.5, zc); box(1.2, 0.05, 4.1, mat('#f2f4f7', 0.15), ix(8.5), 1.02, zc);
+    // 電視牆
+    addCollider(ix(11.55), ix(12), zc - 9, zc + 9, 3);
+    box(0.12, 3.1, 18, mat('#15171c', 0.6), ix(11.75), 1.6, zc);
+    const scr = k => new THREE.MeshBasicMaterial({ toneMapped: false, map: canvasTex(256, 144, (g, w, h) => {
+      const gr = g.createLinearGradient(0, 0, w, h), c = [['#ff8a5c', '#5b2a86'], ['#36d1dc', '#1b3a8a'], ['#a8e063', '#1f6b3a'], ['#f7b733', '#c0395f'], ['#c471ed', '#12c2e9']][k % 5];
+      gr.addColorStop(0, c[0]); gr.addColorStop(1, c[1]); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(190, 42, 16, 0, 7); g.fill();
+      g.fillStyle = 'rgba(10,15,40,.55)'; g.beginPath(); g.moveTo(0, h); g.lineTo(60, 66 + (k * 17) % 30); g.lineTo(115, 112); g.lineTo(175, 74); g.lineTo(w, h); g.fill();
+    }) });
+    const screens = [0, 1, 2, 3, 4].map(scr);
+    for (let c = 0; c < 6; c++) for (let q = 0; q < 2; q++) {
+      const z = zc - 7.25 + c * 2.9, y = 0.95 + q * 1.42;
+      box(0.06, 1.3, 2.3 * 0.99, FRAME, ix(11.66), y, z);
+      const p = mesh(new THREE.PlaneGeometry(2.18, 1.2), screens[(c * 2 + q * 3) % 5], ix(11.62), y, z, curParent, false); p.rotation.y = -s * Math.PI / 2;
+    }
+    for (const dz of [-5.5, 5.5]) {
+      solid(1.4, 0.06, 3.4, mat('#f2f4f7', 0.25), ix(4.5), 0.9, zc + dz);
+      for (const a of [-0.6, 0.6]) for (const b of [-1.55, 1.55]) box(0.06, 0.88, 0.06, FRAME, ix(4.5) + a, 0.44, zc + dz + b);
+      for (let k = 0; k < 5; k++) {
+        const z = zc + dz - 1.3 + k * 0.65; box(0.03, 0.34, 0.5, FRAME, ix(4.5), 1.14, z); box(0.2, 0.02, 0.2, FRAME, ix(4.5), 0.94, z);
+        for (const o of [-1, 1]) { const p = mesh(new THREE.PlaneGeometry(0.46, 0.3), screens[k], ix(4.5) + o * 0.02, 1.14, z, curParent, false); p.rotation.y = o * Math.PI / 2; }
+      }
+    }
   } else {
     solid(1.1, 1.05, 4, mat('#4a3d35', 0.45), ix(8.5), 0.525, zc); box(1.2, 0.06, 4.1, mat('#e6ddd2', 0.2), ix(8.5), 1.08, zc);
     for (const dz of [-6, 0, 6]) wallShelf(kind === 'book' ? 'book' : 'goods', ix(11.5), zc + dz, 5, s);
@@ -419,9 +474,7 @@ function buildShop(side, i, kind) {
         for (const a of [-0.6, 0.6]) for (const b of [-1.55, 1.55]) box(0.06, 0.88, 0.06, FRAME, ix(4.5) + a, 0.44, zc + dz + b);
         for (let k = 0; k < 5; k++) {
           const z = zc + dz - 1.3 + k * 0.65;
-          if (kind === 'tech') { const t = box(0.03, 0.34, 0.48, FRAME, ix(4.5), 1.12, z); const sc = mesh(new THREE.PlaneGeometry(0.44, 0.3), glow(pick(['#5a8fd8', '#8c6fd1', '#4fb0a5'])), ix(4.48), 1.12, z, curParent, false); sc.rotation.y = -s * Math.PI / 2; }
-          else if (kind === 'drink') { cyl(0.07, 0.055, 0.22, mat(pick(['#c69a6b', '#e6cfa8', '#8a5a3b', '#d88a4a']), 0.3), ix(4.5), 1.04, z); cyl(0.072, 0.072, 0.012, mat('#ffffff', 0.4), ix(4.5), 1.155, z); }
-          else if (kind === 'book') for (let j = 0; j < 4; j++) box(0.3, 0.045, 0.42, pick(CLOTH), ix(4.5), 0.955 + j * 0.047, z);
+          if (kind === 'book') for (let j = 0; j < 4; j++) box(0.3, 0.045, 0.42, pick(CLOTH), ix(4.5), 0.955 + j * 0.047, z);
           else for (const o of [-0.08, 0.08]) { const r = mesh(new THREE.TorusGeometry(0.065, 0.009, 8, 24), FRAME, ix(4.5), 1.0, z + o); r.rotation.y = Math.PI / 2; }
         }
       }
@@ -529,6 +582,8 @@ const me = makePerson({ shirt: '#5b7fb5', pants: '#3a3f55', skin: '#f2c7a0', hai
 const P = { pos: V(0, 0, 0), yaw: Math.PI, speed: 0, sitting: null, sway: 0, swayV: 0, moveYaw: Math.PI, vx: 0, vz: 0, back: false, lastYaw: Math.PI, collapsed: false };
 const bagGroup = new THREE.Group(); bagGroup.position.set(0, 0.95, 0.38); me.root.add(bagGroup);
 const phone = box(0.12, 0.2, 0.03, '#222', 0, -0.62, 0.12, me.arms[1]); phone.visible = false;
+const myCup = new THREE.Group(); me.arms[0].add(myCup); myCup.position.set(0, -0.66, 0.1); myCup.rotation.x = 1.1; myCup.visible = false;
+cyl(0.062, 0.047, 0.2, mat('#c69a6b', 0.25), 0, 0, 0, myCup); cyl(0.065, 0.065, 0.014, mat('#ffffff', 0.4), 0, 0.105, 0, myCup); cyl(0.009, 0.009, 0.16, mat('#e2574c', 0.5), 0, 0.18, 0, myCup, 8);
 const BAG_COLORS = ['#c23b30', '#3f7f78', '#d98a97', '#5f7fa0', '#e9dfcf', '#c9a063', '#5d6b57', '#3b3a40'];
 const BAG_LOGOS = ['優衣褲', '屈原氏', '阿迪不達', '寶鴨', '無印涼品', '耐操', '古遲到', '康是沒'];
 let logoMats = null;
@@ -648,7 +703,7 @@ function updateAsk(dt) {
 const keys = {};
 addEventListener('keydown', e => {
   keys[e.code] = true;
-  if (B.on) { if (B.ask && /^Digit[123]$/.test(e.code)) B.ask.done(+e.code[5] - 1); if (e.code === 'Space') e.preventDefault(); return; }
+  if (B.on) { if (B.ask && /^Digit[1234]$/.test(e.code)) B.ask.done(+e.code[5] - 1); if (e.code === 'Space') e.preventDefault(); return; }
   if (!e.repeat && S.started && !S.over) {
     if (/^Digit[123]$/.test(e.code)) useCard(+e.code[5] - 1);
   }
@@ -881,7 +936,7 @@ function findAction() {
   if (P.collapsed) return [null];
   if (tech && !P.sitting) { const tb = nearTable(); if (G.on) return ['drop', tb, '放']; if (tb) return ['demo', tb, '試玩']; }
   if (order && !P.sitting && !asking) {
-    if (!order.got && Math.hypot(P.pos.x - order.shop.side * (CORR_HALF + 7.5), P.pos.z - order.shop.zc) < 2.2) return ['order', null, '點餐'];
+    if (!order.got && Math.hypot(P.pos.x - order.shop.side * (CORR_HALF + 7.5), P.pos.z - order.shop.zc) < 2.4) return queueLeft(order.shop) ? ['queue', null, '排隊中'] : ['order', null, '點餐'];
     if (order.got && distToHer() < 2) return ['giveOrder', null, '飲料給她'];
   }
   if (H.photo && !P.sitting) return ['photo', null, '拍照'];
@@ -903,6 +958,7 @@ function doAction() {
   if (actionKind === 'hand') return toggleHand();
   if (actionKind === 'drink') return drinkIt();
   if (actionKind === 'phone') { M.held.phone = true; return; }
+  if (actionKind === 'queue') return toast(`前面還有 ${queueLeft(order.shop)} 個人`);
   if (actionKind === 'order') return orderAtCounter();
   if (actionKind === 'giveOrder') { order.given = true; return; }
   if (actionKind === 'demo') return openDemo();
@@ -1023,6 +1079,8 @@ function updatePlayer(dt) {
     if (G.on) { me.arms.forEach((a, k) => { a.rotation.x = -1.15 + Math.sin(S.t * 9 + k * 2) * 0.08; }); me.head.rotation.x = 0.3; }
     else if (M.phone) { phone.visible = true; me.arms[1].rotation.x = -1.25; me.head.rotation.x = 0.4; }
     me.arms.forEach(a => { a.rotation.z = 0; });
+    myCup.visible = !!(M.drink || order && order.got);
+    if (myCup.visible) me.arms[0].rotation.x = -1.1;
     if (M.hand) { me.arms[0].rotation.x = 0; me.arms[0].rotation.z = -0.22; me.arms[1].rotation.z = 0.22; }
   }
 }
@@ -1619,7 +1677,7 @@ async function drinkEvent(shop) {
   while (!o.given && t < 60 && !S.over) {
     await nextFrame(); t += lastDt; H.yawOverride = faceToward(P.pos);
     if (!o.got && !asking && t > next && nag < DRINK_NAG.length) { yell(DRINK_NAG[nag++], '她在外面喊'); next = t + 5; }
-    if (t > 30) S.mood = clamp(S.mood - 1.2 * lastDt, 0, 100);
+    if (t > 36) S.mood = clamp(S.mood - 1.2 * lastDt, 0, 100);
   }
   if (S.over) return;
   order = null; if (asking) asking.finish(-1);
@@ -1672,7 +1730,42 @@ for (let k = 0; k < (isPhone ? 7 : 12); k++) {
   const p = makePerson({ female, shirt: pick(CLOTH), pants: pick(['#3a3d45', '#6b5a4c', '#8b8f98', '#4b5a6b']), skin: pick(['#f0c9a6', '#e3b48e', '#f4d4b8']), hair: pick(['#241a16', '#3d2a20', '#5a3d2b']) });
   crowd.push({ p, x: (k % 4 < 2 ? 1 : -1) * rand(1.9, 2.8), z: 4 - k * rand(9, 11), dir: k % 3 ? 1 : -1, v: rand(0.8, 1.3), side: 0 });
 }
+// 飲料店：店員和排隊的人
+for (const sh of shops) if (sh.kind === 'drink') {
+  const at = d => sh.side * (CORR_HALF + d), face = sh.side * Math.PI / 2;
+  const c = makePerson({ shirt: '#2f6b45', pants: '#2b2b30', skin: '#f0c9a6', hair: '#241a16' });
+  box(0.3, 0.42, 0.03, '#f4f1ea', 0, 1.08, 0.135, c.root); box(0.32, 0.07, 0.3, '#2f6b45', 0, 1.88, 0.02, c.root);
+  c.g.position.set(at(9.9), 0, sh.zc - 0.3); c.g.rotation.y = -face; sh.group.add(c.g); sh.clerk = c;
+  sh.queue = [0, 1].map(k => {
+    const p = makePerson({ female: k === 0, shirt: pick(CLOTH), pants: '#4b5a6b', skin: '#e3b48e', hair: '#3d2a20' });
+    p.g.position.set(at(7.4 - k * 1.1), 0, sh.zc - 0.6); p.g.rotation.y = face; sh.group.add(p.g);
+    return { p, path: [], leaving: false };
+  });
+  sh.qT = 0;
+}
+const queueLeft = sh => sh.queue.filter(q => !q.leaving).length;
+function updateQueue(dt) {
+  for (const sh of shops) if (sh.queue && sh.group.visible) {
+    const at = d => sh.side * (CORR_HALF + d);
+    sh.clerk.arms.forEach((a, k) => { a.rotation.x = -0.9 + Math.sin(S.t * 5 + k * 2) * 0.15; });
+    if (order && order.shop === sh && queueLeft(sh) && shopContaining(P.pos) === sh) {
+      sh.qT += dt;
+      if (sh.qT > 3) { // 第一個拿到飲料走人，後面往前
+        sh.qT = 0; const q = sh.queue.find(q => !q.leaving); q.leaving = true;
+        q.path = [V(at(6.4), 0, sh.zc - 2.4), V(at(0.8), 0, sh.zc - 1.1), V(at(-1.5), 0, sh.zc - 1.1), V(at(-1.5), 0, sh.zc - 14)];
+        sh.queue.filter(q => !q.leaving).forEach((q, k) => { q.path = [V(at(7.4 - k * 1.1), 0, sh.zc - 0.6)]; });
+      }
+    }
+    for (const q of sh.queue) {
+      if (!q.path.length) { q.p.legs.forEach(l => { l.rotation.x = 0; }); continue; }
+      const g = q.p.g, t = q.path[0], dx = t.x - g.position.x, dz = t.z - g.position.z, d = Math.hypot(dx, dz), st = Math.min(d, 1.8 * dt);
+      if (d < 0.05) { q.path.shift(); if (!q.path.length) { if (q.leaving) g.visible = false; else g.rotation.y = sh.side * Math.PI / 2; } continue; }
+      g.position.x += dx / d * st; g.position.z += dz / d * st; g.rotation.y = turnTo(g.rotation.y, Math.atan2(dx, dz), dt); animWalk(q.p, 1.8, dt);
+    }
+  }
+}
 function updateWorld(dt) {
+  updateQueue(dt);
   sun.position.set(P.pos.x + 5, 17, P.pos.z + 7); sun.target.position.copy(P.pos);
   for (const s of shops) s.group.visible = Math.abs(s.zc - P.pos.z) < 62;
   for (const c of crowd) {
@@ -1779,6 +1872,8 @@ async function endGame(kind) {
     P.collapsed = true; P.sitting = null;
     await sleep(900);
     H.yaw = faceToward(P.pos); say('欸你幹嘛……那你先幫我拿一下', 3);
+  } else if (kind === 'hit') {
+    say('……我們到這裡就好。', 3);
   } else if (kind === 'mood') {
     say('你自己回家好了。', 3);
   } else {
@@ -1815,6 +1910,15 @@ function drawCard(kind) {
     center(`被抓偷懶 ${st.caught} 次・說錯話 ${st.wrong} 次・跟丟 ${st.lost} 次`, 960, font(700, 30), '#3b3644');
     center(`稱號：${title()}`, 1060, font(900, 48), '#7a1f35');
     center('她的最後一句話：「那你先幫我拿一下」', 1300, font(700, 30), '#bdb8c8');
+  } else if (kind === 'hit') {
+    g.fillStyle = '#efe9dc'; g.fillRect(0, 0, W, Hh);
+    center('動手就輸了', 330, font(900, 120), '#3b2f2a');
+    center('她走了，這次不會回來', 480, font(800, 50), '#3b2f2a');
+    center(`撐了 ${aliveText()}`, 600, font(700, 40), '#7a6a5a');
+    center('你最後做的事', 760, font(700, 36), '#7a6a5a');
+    center('看完一部勸世影片', 840, font(900, 54), '#3b2f2a');
+    center('稱號：該冷靜的人', 1010, font(900, 54), '#a8483f');
+    center('遊戲可以重來，現實不行。家暴保護專線 113', 1230, font(700, 34), '#7a6a5a');
   } else if (kind === 'mood') {
     g.fillStyle = '#ffe3ea'; g.fillRect(0, 0, W, Hh);
     center('她先走了', 300, font(900, 110), '#7a1f35');
@@ -1900,8 +2004,24 @@ function vsAsk(opts) { // 2 秒內選一句，回傳 [選了哪個, 花了幾秒
       const b = document.createElement('button'); b.innerHTML = `<i>${i + 1}</i>${o[0]}`;
       b.onpointerdown = e => { e.stopPropagation(); done(i); }; w.appendChild(b);
     });
+    const hit = document.createElement('button'); hit.className = 'hit'; hit.innerHTML = '<i>4</i>扁她一頓';
+    hit.onpointerdown = e => { e.stopPropagation(); done(3); }; w.appendChild(hit);
     B.ask = { t0, done };
   });
+}
+// 選了動手：畫面直接切到影片。大愛「療癒果實」《超實用，不再為小事生氣｜證嚴上人》
+const PREACH = '1IuDNUZ4YVE';
+async function preach() {
+  $('vsLine').textContent = '等一下'; $('vsLine').className = 'you'; await bwait(0.7);
+  const f = document.createElement('iframe');
+  f.allow = 'autoplay; encrypted-media; fullscreen'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin';
+  f.src = `https://www.youtube-nocookie.com/embed/${PREACH}?autoplay=1&playsinline=1&rel=0`;
+  $('preachBox').replaceChildren(f); $('preach').classList.remove('hide');
+  const b = $('calm'); b.disabled = true;
+  for (let n = 8; n > 0; n--) { b.textContent = `先看完再說（${n}）`; await sleep(1000); }
+  b.disabled = false; b.textContent = '我冷靜了';
+  await new Promise(res => { b.onclick = res; });
+  $('preach').classList.add('hide'); $('preachBox').replaceChildren();
 }
 async function startFight() {
   closeDemo();
@@ -1921,6 +2041,10 @@ async function startFight() {
     await bwait(1.2); // 先聽她講完，再開始倒數
     const [i, sec] = await vsAsk(opts);
     if (i < 0) { S.lastLine = '……'; vsHit('you', 20, '沒回話'); $('vsLine').textContent = '你又不講話了'; B.talk = 0.8; await bwait(1.3); continue; }
+    if (i === 3) { // 手還沒伸出去就被攔下來
+      await preach();
+      $('vs').classList.add('hide'); document.body.classList.remove('fighting'); B.on = false; S.lastLine = '我冷靜了'; return endGame('hit');
+    }
     const [text, lv, back] = opts[i]; S.lastLine = text;
     $('vsLine').textContent = text; $('vsLine').className = 'you';
     await bwait(0.45);
