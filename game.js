@@ -1130,7 +1130,7 @@ function updateHer(dt) {
     } else lostT = Math.max(0, lostT - dt);
   }
   bumpCD -= dt;
-  if (!M.hand && distToHer() < 0.95 && P.speed > 4 && bumpCD <= 0) {
+  if (!M.hand && distToHer() < 0.95 && P.speed > 1 && bumpCD <= 0) {
     bumpCD = 3; changeMood(-3, '撞到她'); say(pick(['你踩到我了啦', '走路看路好不好', '幹嘛貼這麼近']));
     const away = V(P.pos.x - H.pos.x, 0, P.pos.z - H.pos.z).normalize();
     P.vx = away.x * 5; P.vz = away.z * 5;
