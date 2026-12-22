@@ -2480,7 +2480,7 @@ const bagAt = (g, k, x, y, z, rz = 0, s = 1) => { const b = new THREE.Group(); p
 const benchAt = (g, x, z) => { box(1.5, 0.07, 0.42, '#9a6238', x, 0.42, z, g); box(1.5, 0.3, 0.05, '#9a6238', x, 0.78, z - 0.24, g); for (const e of [-1, 1]) box(0.06, 0.4, 0.38, '#2b2b30', x + e * 0.62, 0.2, z, g); };
 // ok：達成條件　quip：卡片上那句　her：她頭上的對話框　pose：擺姿勢
 const TITLES = [
-  { k: 'win', n: '下次自己來', c: '#ffcf3f', hint: '撐到 21:00 打烊', end: 'win', quip: () => '陪她逛了 7 小時，還活著', her: '下週六再來一次',
+  { k: 'win', n: '陪逛倖存者', c: '#ffcf3f', hint: '撐到 21:00 打烊', end: 'win', quip: () => '逛了 7 小時，撐到商場打烊', her: '下週六再來一次',
     pose(a, b, g) { stand(a, -0.42, 0, 0.15, 0.62); tired(a); a.head.rotation.set(0.25, 0, 0.18); lay(a, 0, 0.05, -0.12); lay(a, 1, 0.05, 0.12); bagAt(a.root, 0, -0.32, 0.62, 0.05); bagAt(a.root, 1, 0.32, 0.62, 0.05); stand(b, 0.46, 0.05, -0.2, 0); lay(b, 0, -2.7, -0.3); lay(b, 1, -2.7, 0.3); } },
   { k: 'dead', n: '陪逛陣亡', c: '#8d93a8', hint: '把體力走到歸零', end: 'dead', quip: () => `逛了 ${aliveText()}，倒在${S.place2}`, her: '那你先幫我拿一下',
     pose(a, b, g) { a.g.position.set(0.72, 0.19, 0.5); a.g.rotation.set(0, 0, Math.PI / 2); a.root.rotation.y = 0.35; tired(a); a.face.eyes.forEach(e => { e.scale.y = 0.004; }); lay(a, 0, -0.5, -0.5); lay(a, 1, 0.3, 0.7); stand(b, 0.4, -0.35, -0.25, 0.42); b.head.rotation.x = 0.3; lay(b, 0, -1.25, -0.1); lay(b, 1, 0, 0.35); bagAt(b.root, 2, -0.24, 1.18, 0.62); bagAt(g, 0, -0.72, 0.2, 0.05, 0.05); bagAt(g, 1, -0.4, 0.2, -0.15, -0.05); } },
