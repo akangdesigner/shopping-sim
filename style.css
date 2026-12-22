@@ -145,3 +145,4 @@ canvas{display:block}
 #calm { border: 0; border-radius: 12px; padding: 12px 28px; font: 800 17px "PingFang TC","Noto Sans TC",sans-serif; background: #ffd23f; color: #222; }
 #calm:disabled { background: #444; color: #aaa; }
 @media (max-width: 700px) { #vsOpts { flex-wrap: nowrap; } #vsOpts button.hit { flex: none; min-height: 44px; } }
+#preach.pre { visibility: hidden; pointer-events: none; }

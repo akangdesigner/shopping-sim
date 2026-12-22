@@ -1873,13 +1873,13 @@ async function endGame(kind) {
     await sleep(900);
     H.yaw = faceToward(P.pos); say('欸你幹嘛……那你先幫我拿一下', 3);
   } else if (kind === 'hit') {
-    say('……我們到這裡就好。', 3);
+    // 不演過場，直接出結局卡
   } else if (kind === 'mood') {
     say('你自己回家好了。', 3);
   } else {
     say('好啦，打烊了', 3);
   }
-  await sleep(2600);
+  if (kind !== 'hit') await sleep(2600);
   const url = drawCard(kind);
   $('cardImg').src = url; $('save').href = url;
   $('end').classList.remove('hide');
@@ -2011,20 +2011,33 @@ function vsAsk(opts) { // 2 秒內選一句，回傳 [選了哪個, 花了幾秒
 }
 // 選了動手：畫面直接切到影片。大愛「療癒果實」《超實用，不再為小事生氣｜證嚴上人》
 const PREACH = '1IuDNUZ4YVE';
-async function preach() {
-  $('vsLine').textContent = '等一下'; $('vsLine').className = 'you'; await bwait(0.7);
-  const f = document.createElement('iframe');
+let preachFrame = null;
+function loadPreach() { // 一開吵就先在背景載好，選了才能瞬間切過去
+  const f = preachFrame = document.createElement('iframe');
   f.allow = 'autoplay; encrypted-media; fullscreen'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin';
-  f.src = `https://www.youtube-nocookie.com/embed/${PREACH}?autoplay=1&playsinline=1&rel=0`;
-  $('preachBox').replaceChildren(f); $('preach').classList.remove('hide');
+  f.src = `https://www.youtube-nocookie.com/embed/${PREACH}?enablejsapi=1&playsinline=1&rel=0&origin=${encodeURIComponent(location.origin)}`;
+  $('preachBox').replaceChildren(f); $('preach').className = 'pre';
+}
+function dropPreach() { $('preach').className = 'hide'; $('preachBox').replaceChildren(); preachFrame = null; }
+async function preach() {
+  $('preach').className = '';
+  let playing = false;
+  const post = o => preachFrame.contentWindow.postMessage(JSON.stringify(o), '*');
+  const onMsg = e => {
+    if (e.source !== preachFrame.contentWindow) return;
+    try { const m = JSON.parse(e.data); if (m.info && m.info.playerState === 1) playing = true; } catch { /* 不是播放器的訊息 */ }
+  };
+  addEventListener('message', onMsg);
+  const play = () => { if (playing) return; post({ event: 'listening', id: 1, channel: 'widget' }); post({ event: 'command', func: 'playVideo', args: [] }); };
+  play(); const timer = setInterval(play, 250);
   const b = $('calm'); b.disabled = true;
   for (let n = 8; n > 0; n--) { b.textContent = `先看完再說（${n}）`; await sleep(1000); }
   b.disabled = false; b.textContent = '我冷靜了';
   await new Promise(res => { b.onclick = res; });
-  $('preach').classList.add('hide'); $('preachBox').replaceChildren();
+  clearInterval(timer); removeEventListener('message', onMsg); dropPreach();
 }
 async function startFight() {
-  closeDemo();
+  closeDemo(); loadPreach();
   B.on = true; B.t = 0; B.waits = []; B.n++; B.ask = null;
   B.you = 100; B.max = B.her = 100 + (B.n - 1) * 25; B.v = 1;
   for (const k in keys) keys[k] = false; M.held.phone = M.held.smile = false;
@@ -2041,7 +2054,7 @@ async function startFight() {
     await bwait(1.2); // 先聽她講完，再開始倒數
     const [i, sec] = await vsAsk(opts);
     if (i < 0) { S.lastLine = '……'; vsHit('you', 20, '沒回話'); $('vsLine').textContent = '你又不講話了'; B.talk = 0.8; await bwait(1.3); continue; }
-    if (i === 3) { // 手還沒伸出去就被攔下來
+    if (i === 3) { // 直接切影片，看完直接結束
       await preach();
       $('vs').classList.add('hide'); document.body.classList.remove('fighting'); B.on = false; S.lastLine = '我冷靜了'; return endGame('hit');
     }
@@ -2061,6 +2074,7 @@ async function startFight() {
   $('vsLine').textContent = won ? '好啦，不跟你吵了' : '我自己逛'; $('vsLine').className = 'her'; B.v = won ? 0.3 : 1;
   await bwait(2);
   $('vsBig').className = ''; $('vs').classList.add('hide'); document.body.classList.remove('fighting'); B.on = false;
+  dropPreach();
   if (!won) return endGame('mood');
   S.mood = 50; F.react = 0; say('走啦，繼續逛', 2.5); toast('吵贏了　怒氣降到 50', 'good');
 }
