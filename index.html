@@ -65,16 +65,50 @@
   <div class="box">
     <h1>陪逛模擬器</h1>
     <p class="sub">陪她逛到 21:00 商場打烊</p>
-    <ul>
-      <li>跟著她走，她進哪間店你就跟進去</li>
-      <li>她每次回頭，都要<b>按住假笑</b></li>
-      <li>路邊的卡片撿起來，<b>往上滑</b>打出</li>
-      <li>她氣炸會跟你吵架，<b>2 秒內</b>要回嘴</li>
+    <button id="go">開始遊戲</button>
+    <button id="openBook">成就紀錄 <span id="menuN"></span></button>
+    <button id="openHelp">操作手冊</button>
+    <p class="keys">跟著她走。她回頭時，按住假笑。</p>
+  </div>
+</div>
+
+<div id="help" class="page hide">
+  <div class="top"><button id="helpBack">返回</button><b>操作手冊</b></div>
+  <div class="in">
+    <h2>怎麼操作</h2>
+    <ul class="touch">
+      <li><b>走路</b>左半邊按住拖曳，推到底是衝</li>
+      <li><b>轉視角</b>右半邊按住，左右推</li>
+      <li><b>假笑</b>按住粉紅色按鈕</li>
+      <li><b>動作</b>黃色按鈕，會變成牽手、坐下、拿東西；平常是滑手機</li>
+      <li><b>用卡片</b>把下面的卡片往上滑</li>
     </ul>
-    <p id="startCount"></p>
-    <button id="go">開始陪逛</button>
-    <p class="keys pc">WASD 移動・Shift 衝・滑鼠拖曳或 Q／E 轉視角<br>F 動作・空白鍵假笑</p>
-    <p class="keys touch">左邊拖曳走路，推到底是衝・右邊按住左右推轉視角</p>
+    <ul class="pc">
+      <li><b>走路</b>WASD，按住 Shift 是衝</li>
+      <li><b>轉視角</b>滑鼠拖曳，或 Q／E</li>
+      <li><b>假笑</b>按住空白鍵</li>
+      <li><b>動作</b>F，會變成牽手、坐下、拿東西；平常是滑手機</li>
+      <li><b>用卡片</b>1／2／3，或把卡片往上滑</li>
+    </ul>
+    <h2>怎麼活下來</h2>
+    <ul>
+      <li><b>她回頭</b>按住假笑，不然她會生氣</li>
+      <li><b>她進店</b>跟進去，照上面的提示做</li>
+      <li><b>體力</b>走路、提袋子會掉。坐下、滑手機會回，但別被她看到</li>
+      <li><b>怒氣</b>滿了會吵架，2 秒內要選一句回嘴，吵輸她就走了</li>
+      <li><b>牽手</b>怒氣會一直降。手上超過 2 袋就牽不了</li>
+      <li><b>袋子</b>走太快、轉太急會甩掉</li>
+    </ul>
+    <h2>路上撿得到的卡片</h2>
+    <ul id="helpCards"></ul>
+  </div>
+</div>
+
+<div id="book" class="page hide">
+  <div class="top"><button id="bookBack">返回</button><b>成就紀錄</b><span id="bookN"></span></div>
+  <div class="in">
+    <h2 id="bookEndT"></h2><div id="bookEnd" class="grid"></div>
+    <h2 id="bookFeatT"></h2><div id="bookFeat" class="grid"></div>
   </div>
 </div>
 
@@ -83,8 +117,8 @@
   <div class="endSide">
     <b id="endCount"></b>
     <div id="endList"></div>
+    <div class="endBtns"><button id="share">分享這張</button><a id="save">存圖</a><button id="toBook">成就紀錄</button><button id="again">再陪一次</button><button id="home">回首頁</button></div>
     <p id="endMsg"></p>
-    <div class="endBtns"><button id="share">分享</button><a id="save">存圖</a><button id="again">再陪一次</button></div>
   </div>
 </div>
 
