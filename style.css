@@ -201,3 +201,19 @@ canvas{display:block}
 .vsPop.mid{left:50%;translate:-50% 0;top:24%}
 @media (max-width:700px){#vsOpts button{min-height:50px}}
 #vsLine.guard{top:auto;bottom:calc(70px + env(safe-area-inset-bottom))}
+
+/* 手機：走路和轉視角的圓圈一直都在，按下去才跟著手指 */
+#joy.on{display:block}
+.pad-t{position:absolute;left:50%;bottom:-25px;transform:translateX(-50%);white-space:nowrap;font-weight:900;font-size:14px;color:#fff;text-shadow:0 0 4px #000,0 1px 3px #000}
+.on .pad-t,.used .pad-t{display:none}
+.touch.playing #joy,.touch.playing #look{display:block}
+.touch #joy:not(.on),.touch #look:not(.on){width:104px;height:104px;opacity:.8}
+.touch #joy:not(.on){left:74px;top:calc(100% - 176px - env(safe-area-inset-bottom))}
+.touch #look:not(.on){left:calc(100% - 70px);top:calc(100% - 176px - env(safe-area-inset-bottom))}
+.touch #btns{bottom:calc(246px + env(safe-area-inset-bottom))}
+.touch #joy:not(.used):not(.on) #knob{animation:padUp 1.8s infinite}
+.touch #look:not(.used):not(.on) #lookKnob{animation:padSide 1.8s infinite}
+@keyframes padUp{0%,30%,100%{transform:none}60%,80%{transform:translateY(-22px)}}
+@keyframes padSide{0%,100%{transform:none}25%{transform:translateX(-20px)}75%{transform:translateX(20px)}}
+.asking #joy:not(.on),.asking #look:not(.on),.noLook #look,.fighting #look{display:none!important}
+@media (max-height:480px){.touch #btns{flex-direction:row;bottom:14px}.touch #look:not(.on){top:calc(100% - 170px)}.touch #joy:not(.on){top:calc(100% - 100px)}}

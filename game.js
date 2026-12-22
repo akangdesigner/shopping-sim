@@ -18,7 +18,8 @@ const SHOP_N = 11;                 // 一邊幾間
 const WALL_H = 4.0;                // 天花板高
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-const isPhone = matchMedia('(pointer: coarse)').matches;
+const isPhone = matchMedia('(pointer: coarse)').matches || location.search.includes('touch');
+if (isPhone) document.body.classList.add('touch'); // 手機：兩個圓圈一直顯示
 renderer.setPixelRatio(Math.min(devicePixelRatio, isPhone ? 1.75 : 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
@@ -873,6 +874,7 @@ function ask(q, opts, time = 4, cfg = {}) {
   });
 }
 function updateAsk(dt) {
+  document.body.classList.toggle('noLook', C.on || G.on);
   if (!asking) return;
   const p = (S.t - asking.t0) / asking.time;
   $('askBar').firstElementChild.style.width = `${Math.max(0, 1 - p) * 100}%`;
@@ -906,7 +908,7 @@ const look = { id: null, mouse: false, ox: 0, x: 0, hold: 0 }; // 轉視角：�
 function startLook(e) {
   look.id = e.pointerId; look.ox = e.clientX; look.mouse = e.pointerType === 'mouse';
   if (look.mouse) return;
-  const el = $('look'); el.style.left = e.clientX + 'px'; el.style.top = e.clientY + 'px'; el.classList.add('on');
+  usedPad('look'); const el = $('look'); el.style.left = e.clientX + 'px'; el.style.top = e.clientY + 'px'; el.classList.add('on');
 }
 function moveLook(e) {
   if (look.mouse) { camYaw = wrap(camYaw - (e.clientX - look.ox) * 0.005); look.ox = e.clientX; look.hold = 0.8; return; }
@@ -915,8 +917,10 @@ function moveLook(e) {
 }
 function endLook() {
   look.id = null; look.x = 0; $('lookKnob').style.transform = '';
-  $('look').classList.remove('on');
+  const el = $('look'); el.classList.remove('on'); el.style.left = el.style.top = ''; // 放開就回到原本的位置
 }
+function restJoy() { const el = $('joy'); joy.id = null; joy.x = joy.y = 0; joy.far = false; el.classList.remove('far', 'on'); el.style.left = el.style.top = ''; $('knob').style.transform = ''; }
+function usedPad(id) { setTimeout(() => $(id).classList.add('used'), 2500); } // 用過就把說明字收掉
 const joy = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
 renderer.domElement.addEventListener('pointerdown', e => {
   if (!S.started) return;
@@ -927,7 +931,7 @@ renderer.domElement.addEventListener('pointerdown', e => {
   }
   if (joy.id !== null) return;
   joy.used = true; joy.id = e.pointerId; joy.ox = e.clientX; joy.oy = e.clientY; joy.x = joy.y = 0;
-  const j = $('joy'); j.style.display = 'block'; j.style.left = e.clientX + 'px'; j.style.top = e.clientY + 'px';
+  const j = $('joy'); j.classList.add('on'); usedPad('joy'); j.style.left = e.clientX + 'px'; j.style.top = e.clientY + 'px';
   $('knob').style.transform = '';
 });
 addEventListener('pointermove', e => {
@@ -940,7 +944,7 @@ addEventListener('pointermove', e => {
   joy.x = dx / m; joy.y = dy / m;
   $('knob').style.transform = `translate(${dx}px,${dy}px)`;
 });
-const endJoy = e => { if (e.pointerId === look.id) endLook(); if (e.pointerId === joy.id) { joy.id = null; joy.x = joy.y = 0; joy.far = false; $('joy').classList.remove('far'); $('joy').style.display = 'none'; } };
+const endJoy = e => { if (e.pointerId === look.id) endLook(); if (e.pointerId === joy.id) restJoy(); };
 addEventListener('pointerup', endJoy); addEventListener('pointercancel', endJoy);
 $('act').addEventListener('pointerdown', e => { e.stopPropagation(); doAction(); });
 
@@ -1479,9 +1483,9 @@ function decideAtDoor(i) {
   }
 }
 
-async function waitPlayerNear(r, place) {
+async function waitPlayerNear(r, place, label) {
   let t = 0;
-  setTask(`跟進「${place}」`);
+  setTask(label || `跟進「${place}」`);
   while (distToHer() > r) {
     t += 0.25;
     if (t === 2 || (t > 2 && t % 3 === 0)) say(pick(['你人咧？', '欸你在哪', '快點過來啦']));
@@ -1523,31 +1527,33 @@ async function beautyEvent(shop) {
   await waitPlayerNear(7, shop.name);
   await findLipTask(shop);
   if (S.over) return;
-  await waitPlayerNear(6, shop.name);
-  setTask('看她手上的口紅');
+  // 換題目：先講一聲、等你走到旁邊，再把兩支舉起來
+  say('等一下，還有兩支我在猶豫', 2.8); setTask('走到她旁邊');
+  await wait(2.6); if (S.over) return;
+  await waitPlayerNear(4.5, shop.name, '走到她旁邊'); if (S.over) return;
   H.yawOverride = faceToward(P.pos);
   const pair = pick(LIP_PAIRS);
   lipsticks[0].material = mat(pair[0]); lipsticks[1].material = mat(pair[1]);
   lipsticks.forEach(l => l.visible = true);
   her.arms.forEach(a => a.rotation.x = -2.05);
-  camFocus = true;
-  await wait(0.8);
+  camFocus = true; setTask('看她的頭轉向哪一支');
+  say('這兩支你覺得哪支好看？', 3);
+  await wait(1.8); if (S.over) return;
   const pref = Math.random() < 0.5 ? 0 : 1;
   // 依螢幕位置決定按鈕左右
   const sx = lipsticks.map(l => l.getWorldPosition(V()).project(camera).x);
   const order = sx[0] < sx[1] ? [0, 1] : [1, 0];
-  say('你覺得哪支比較好看？', 4);
   // 她會偷瞄自己想要的那支（arms[0] 在她的右邊 x=-0.4）
-  const glanceAt = k => { her.head.rotation.y = (k === 0 ? -1 : 1) * 0.65; };
-  const late = S.t > GAME_SECONDS * 0.55;
-  (async () => {
-    await wait(0.6); if (!asking) return; glanceAt(pref);
-    await wait(0.5); her.head.rotation.y = 0;
-    await wait(1.0); if (!asking) return; glanceAt(pref);
-    await wait(0.35); her.head.rotation.y = 0;
-    if (late) { await wait(0.5); if (!asking) return; glanceAt(1 - pref); await wait(0.25); her.head.rotation.y = 0; }
-  })();
-  const idx = await ask('哪支比較好看？（看她的眼睛）', order.map(k => ({ label: pair[2 + k], color: pair[k] })), 4.5);
+  let turn = 0; const glanceAt = k => { turn = k < 0 ? 0 : (k === 0 ? -1 : 1) * 0.75; };
+  const late = S.t > GAME_SECONDS * 0.55; let picking = true;
+  (async () => { while (picking && !S.over) { her.head.rotation.y += (turn - her.head.rotation.y) * Math.min(1, lastDt * 9); await nextFrame(); } })();
+  $('warn').textContent = '注意看，她會偷看想要的那支'; $('warn').classList.add('on');
+  await wait(0.9); glanceAt(pref); await wait(1.1); glanceAt(-1); await wait(0.4);
+  if (late) { glanceAt(1 - pref); await wait(0.35); glanceAt(-1); await wait(0.3); } // 後半場會假裝看另一支
+  $('warn').classList.remove('on'); if (S.over) return;
+  (async () => { await wait(1.4); while (asking && picking) { glanceAt(pref); await wait(0.7); glanceAt(-1); await wait(1.5); } })();
+  const idx = await ask('她剛剛偷看哪一支？', order.map(k => ({ label: pair[2 + k], color: pair[k] })), 6);
+  picking = false;
   her.head.rotation.y = 0; camFocus = false;
   if (S.over) return;
   const chosen = idx < 0 ? -1 : order[idx];
@@ -1569,8 +1575,8 @@ async function findLipTask(shop) {
   const [name, , hint] = pick(fillLips(items).filter(x => x[0] !== lastShade));
   lastShade = name;
   H.yawOverride = faceToward(P.pos);
-  say(`幫我拿${shop.brand}的「${name}」`, 3.5);
-  setTask(`去試色區拿「${name}」`);
+  say(`幫我拿一支口紅，色號叫「${name}」`, 4.5);
+  setTask(`去旁邊試色區，拿口紅「${name}」`);
   const p = new Promise(r => { findTask = { items, resolve: r }; });
   const token = findTask;
   (async () => { await wait(10); if (findTask === token) say(`${hint}啊`, 3.5); })();
@@ -2476,7 +2482,7 @@ function aliveText() {
 }
 async function endGame(kind) {
   if (S.over) return;
-  closeDemo(); C.on = false; P.hiding = null; $('exTip').classList.add('hide'); $('bubble2').style.display = 'none'; S.over = true; camFocus = false; findTask = null; asking && asking.finish(-1); waits = [];
+  closeDemo(); C.on = false; document.body.classList.remove('playing'); restJoy(); endLook(); P.hiding = null; $('exTip').classList.add('hide'); $('bubble2').style.display = 'none'; S.over = true; camFocus = false; findTask = null; asking && asking.finish(-1); waits = [];
   cone.visible = false; $('warn').classList.remove('on');
   if (kind === 'dead') {
     P.collapsed = true; P.sitting = null;
@@ -2801,7 +2807,7 @@ async function startFight() {
   B.on = true; B.t = 0; B.waits = []; B.n++; B.ask = null; B.cry = false;
   B.you = 100; B.max = B.her = 100 + (B.n - 1) * 25; B.v = 1;
   for (const k in keys) keys[k] = false; M.held.phone = M.held.smile = false;
-  joy.id = null; endLook(); joy.x = joy.y = 0; joy.far = false; $('joy').style.display = 'none';
+  restJoy(); endLook();
   document.body.classList.add('fighting'); $('vs').classList.remove('hide');
   $('vsLine').className = ''; $('vsLine').textContent = ''; $('vsOpts').innerHTML = ''; $('vsBar').style.width = '0'; vsBars();
   B.crowd = 0; B.guard = 0; vsCrowd.forEach(p => { p.m.opacity = 0; p.g.visible = false; }); vsGuard.g.visible = false;
@@ -2921,7 +2927,7 @@ requestAnimationFrame(loop);
 
 $('go').addEventListener('click', () => {
   $('start').classList.add('hide');
-  S.started = true; camYaw = Math.PI;
+  S.started = true; camYaw = Math.PI; document.body.classList.add('playing');
   say('走吧，今天要逛到打烊喔', 3);
   // 試玩跳關：?jump=beauty / clothes / shoes / claw / food
   const jump = new URLSearchParams(location.search).get('jump');
