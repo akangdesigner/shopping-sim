@@ -111,3 +111,10 @@ canvas{display:block}
 .vsPop.you{left:6%}.vsPop.her{right:6%}.vsPop.good{color:#ffd23f}.vsPop.bad{color:#ff6b6b}
 @keyframes vsPop{0%{transform:scale(2);opacity:0}15%{transform:scale(1);opacity:1}70%{opacity:1}100%{transform:translateY(-50px);opacity:0}}
 @media (max-width:700px){#vsOpts{flex-direction:column}#vsOpts button{flex:none;min-height:56px}#vsOpts{min-height:188px}#vsOpts button i{display:none}}
+
+/* 3C 店展示機 */
+#demo { position: fixed; left: 50%; top: 46%; transform: translate(-50%, -50%); z-index: 6; padding: 10px 10px 6px; background: #1b1b1f; border-radius: 18px; box-shadow: 0 12px 40px #0008; touch-action: none; }
+#demo canvas { display: block; width: 260px; height: 300px; border-radius: 10px; cursor: pointer; }
+#demo p { margin: 6px 0 0; color: #bbb; font-size: 12px; text-align: center; }
+#demoSay { position: absolute; inset: 10px; pointer-events: none; }
+#demoSay div { position: absolute; left: 0; right: 0; margin: 0 auto; width: max-content; max-width: 250px; background: #fff; color: #222; border: 3px solid #222; border-radius: 16px; padding: 12px 18px; font-weight: 800; font-size: 24px; }

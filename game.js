@@ -239,7 +239,7 @@ function logoMat(name) { // 招牌圖（logos/00.jpg～23.jpg），3:1
 }
 const LIP_BRANDS = ['香奶奶', '雅詩蘭呆', '媚比您', '迪奧特曼'];
 const LAYOUT = {
-  '-1': ['beauty', 'drink', 'shoes', 'book', 'clothes', 'tech', 'beauty', 'bed', 'shoes', 'glass', 'clothes'],
+  '-1': ['beauty', 'drink', 'shoes', 'tech', 'clothes', 'book', 'beauty', 'bed', 'shoes', 'glass', 'clothes'],
   '1': ['clothes', 'glass', 'beauty', 'shoes', 'drink', 'clothes', 'book', 'shoes', 'tech', 'beauty', 'bed'],
 };
 const ENTERABLE = new Set(['beauty', 'shoes', 'clothes']);
@@ -426,6 +426,13 @@ function buildShop(side, i, kind) {
         }
       }
     }
+  }
+  if (kind === 'tech') { // 你自己可以決定要不要進去的店：門口地上會亮
+    const g = mesh(new THREE.PlaneGeometry(2, 3.2), new THREE.MeshBasicMaterial({ color: '#4fb8ff', transparent: true, opacity: 0.4, depthWrite: false, toneMapped: false }), ix(-1.1), 0.03, zc, curParent, false);
+    g.rotation.x = -Math.PI / 2; g.receiveShadow = false; shop.doorGlow = g;
+    const bd = mesh(new THREE.PlaneGeometry(1.5, 0.5), new THREE.MeshBasicMaterial({ map: textTexture('新機試玩', '#1f6fd0', '#ffffff', 512, 170), side: THREE.DoubleSide }), ix(-1.1), 2.25, zc, curParent, false);
+    shop.doorSign = bd;
+    shop.tables = [-5.5, 5.5].map(dz => ({ x: ix(4.5), z: zc + dz }));
   }
   shops.push(shop);
   curParent = scene;
@@ -735,6 +742,8 @@ function updateMoves(dt) {
   // 偷滑手機：站著也能回體力，但會變慢
   M.phone = !!M.held.phone && free && !M.hand && !M.smile;
   if (M.phone) S.stamina = Math.min(100, S.stamina + 3.5 * dt);
+  const demoAt = G.on && tech ? nearTable() : null;
+  if (demoAt) P.yaw = turnTo(P.yaw, Math.atan2(demoAt.x - P.pos.x, clamp(P.pos.z, demoAt.z - 1.3, demoAt.z + 1.3) - P.pos.z), dt);
   // 牽手：她帶著你走
   if (M.hand) {
     M.handT += dt; S.mood = Math.min(100, S.mood + 0.8 * dt);
@@ -856,6 +865,7 @@ function nearestLip() {
 }
 function findAction() {
   if (P.collapsed) return [null];
+  if (tech && !P.sitting) { const tb = nearTable(); if (G.on) return ['drop', tb, '放']; if (tb) return ['demo', tb, '試玩']; }
   if (H.photo && !P.sitting) return ['photo', null, '拍照'];
   if (findTask && !P.sitting) { const it = nearestLip(); if (it) return ['takeLip', it, '拿這支']; }
   if (P.sitting) return ['stand', null, '站起來'];
@@ -875,6 +885,8 @@ function doAction() {
   if (actionKind === 'hand') return toggleHand();
   if (actionKind === 'drink') return drinkIt();
   if (actionKind === 'phone') { M.held.phone = true; return; }
+  if (actionKind === 'demo') return openDemo();
+  if (actionKind === 'drop') return dropBlock();
   if (actionKind === 'buy') { M.drink = pick(DRINKS); actionTarget.sold = S.t + 40; toast(`買了「${M.drink[0]}」，拿去給她`, 'good'); return; }
   if (actionKind === 'give') { const [dk, line] = M.drink; M.drink = false; changeMood(12, `給她「${dk}」`); say(line, 2.8); S.lastLine = '半糖少冰'; return; }
   if (actionKind === 'sit') { M.hand = false; P.sitting = actionTarget; P.pos.copy(actionTarget.pos); P.yaw = actionTarget.yaw; toast('坐下滑手機…'); }
@@ -987,7 +999,8 @@ function updatePlayer(dt) {
     const hold = cart.visible ? -0.8 : S.bags > 0 ? -0.55 : 0;
     me.arms[0].rotation.x = hold - (hold ? 0 : me.legs[0].rotation.x);
     me.arms[1].rotation.x = hold - (hold ? 0 : me.legs[1].rotation.x);
-    if (M.phone) { phone.visible = true; me.arms[1].rotation.x = -1.25; me.head.rotation.x = 0.4; }
+    if (G.on) { me.arms.forEach((a, k) => { a.rotation.x = -1.15 + Math.sin(S.t * 9 + k * 2) * 0.08; }); me.head.rotation.x = 0.3; }
+    else if (M.phone) { phone.visible = true; me.arms[1].rotation.x = -1.25; me.head.rotation.x = 0.4; }
     me.arms.forEach(a => { a.rotation.z = 0; });
     if (M.hand) { me.arms[0].rotation.x = 0; me.arms[0].rotation.z = -0.22; me.arms[1].rotation.z = 0.22; }
   }
@@ -1146,6 +1159,10 @@ function updateHer(dt) {
 }
 
 function decideAtDoor(i) {
+  if ([-1, 1].some(s => shopAt(s, i).kind === 'tech' && !shopAt(s, i).visited)) { // 她在對面看櫥窗，讓你有機會溜進 3C 店
+    const ts = shopAt(-1, i).kind === 'tech' ? -1 : 1;
+    H.state = 'window'; H.timer = 5; H.windowYaw = ts > 0 ? -Math.PI / 2 : Math.PI / 2; say('欸這個好可愛'); return;
+  }
   const cands = [-1, 1].map(s => shopAt(s, i)).filter(s => ENTERABLE.has(s.kind));
   H.sinceEnter++;
   const chance = H.sinceEnter >= 2 ? 0.85 : 0.4;
@@ -1429,6 +1446,104 @@ async function shoesEvent(shop) {
   else { say('買剛剛第一雙', 2); await wait(1.2); addBags(1, '鞋盒給你'); }
 }
 
+// ---------- 3C 店：換你想逛，她在門口等 ----------
+let tech = null, techHint = false;
+function nearTable() {
+  return tech.tables.find(t => Math.hypot(P.pos.x - clamp(P.pos.x, t.x - 0.7, t.x + 0.7), P.pos.z - clamp(P.pos.z, t.z - 1.7, t.z + 1.7)) < 1.6);
+}
+// 展示機上的疊方塊：疊準回體力，疊歪重來，走開就關掉
+const G = { on: false, rows: [], x: 0, w: 0, dir: 1, dead: 0, best: 0, flash: 0 };
+const GW = 260, GH = 300, BH = 22;
+function resetDemo() { G.rows = [{ x: 70, w: 120 }]; G.w = 120; G.x = 0; G.dir = 1; G.dead = 0; }
+function openDemo() { G.on = true; resetDemo(); P.vx = P.vz = 0; $('demo').classList.remove('hide'); $('demoSay').innerHTML = ''; }
+function closeDemo() { if (!G.on) return; G.on = false; $('demo').classList.add('hide'); }
+function dropBlock() {
+  if (!G.on || G.dead > 0) return;
+  const top = G.rows[G.rows.length - 1], l = Math.max(G.x, top.x), rr = Math.min(G.x + G.w, top.x + top.w);
+  if (rr - l < 4) { G.dead = 0.9; return; }
+  const perfect = Math.abs(G.x - top.x) < 6;
+  G.rows.push(perfect ? { x: top.x, w: top.w } : { x: l, w: rr - l });
+  G.w = G.rows[G.rows.length - 1].w; G.flash = perfect ? 0.35 : 0;
+  S.stamina = Math.min(100, S.stamina + (perfect ? 7 : 4));
+  const n = G.rows.length - 1; G.best = Math.max(G.best, n);
+  G.dir = n % 2 ? -1 : 1; G.x = G.dir > 0 ? 0 : GW - G.w;
+}
+function updateDemo(dt) {
+  if (!G.on) return;
+  const walk = joy.id !== null && Math.hypot(joy.x, joy.y) > 0.3 || ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some(k => keys[k]);
+  if (!tech || walk || P.collapsed) return closeDemo();
+  const n = G.rows.length - 1;
+  if (G.dead > 0) { G.dead -= dt; if (G.dead <= 0) resetDemo(); }
+  else {
+    G.x += G.dir * Math.min(330, 130 + n * 14) * dt;
+    if (G.x < 0) { G.x = 0; G.dir = 1; } else if (G.x > GW - G.w) { G.x = GW - G.w; G.dir = -1; }
+  }
+  G.flash -= dt;
+  const g = $('demoCv').getContext('2d'), base = GH - 20 + Math.max(0, G.rows.length - 9) * BH;
+  g.setTransform(2, 0, 0, 2, 0, 0);
+  g.fillStyle = '#14213d'; g.fillRect(0, 0, GW, GH);
+  G.rows.forEach((b, k) => { g.fillStyle = k === n && G.flash > 0 ? '#fff' : `hsl(${190 + k * 17},75%,60%)`; g.fillRect(b.x, base - (k + 1) * BH, b.w, BH - 2); });
+  if (G.dead <= 0) { g.fillStyle = `hsl(${190 + (n + 1) * 17},85%,68%)`; g.fillRect(G.x, base - (n + 2) * BH, G.w, BH - 2); }
+  g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = '700 16px sans-serif'; g.fillText(`${n} 層`, 12, 26);
+  g.textAlign = 'right'; g.fillText(`最高 ${G.best}`, GW - 12, 26);
+  g.textAlign = 'center';
+  if (G.flash > 0) { g.font = '800 20px sans-serif'; g.fillText('完美　體力 +7', GW / 2, 56); }
+  if (G.dead > 0) { g.font = '800 26px sans-serif'; g.fillText('倒了，再一次', GW / 2, 90); }
+}
+$('demoCv').addEventListener('pointerdown', e => { e.stopPropagation(); dropBlock(); });
+function updateTech() {
+  for (const sh of shops) if (sh.doorGlow) {
+    sh.doorGlow.visible = sh.doorSign.visible = !sh.visited;
+    sh.doorGlow.material.opacity = 0.32 + Math.sin(S.t * 4) * 0.16;
+    sh.doorSign.rotation.y = camYaw + Math.PI;
+    if (!techHint && !sh.visited && Math.abs(P.pos.z - sh.zc) < 9) { techHint = true; toast(`「${sh.name}」可以溜進去試玩回體力`, 'good'); }
+  }
+  if (tech || asking || H.look || !['walk', 'window', 'wait'].includes(H.state)) return;
+  const sh = shopContaining(P.pos);
+  if (sh && sh.kind === 'tech' && !sh.visited && Math.abs(P.pos.x - sh.fx) > 0.7) techEvent(sh);
+}
+const TECH_LINES = [[5, '好了沒'], [8, '欸'], [11, '你慢慢看啊'], [14, '這個家裡不是有嗎'], [17, '沒關係我自己逛'], [20, '你乾脆住這裡']];
+function yell(line) { // 她不在畫面裡時也要聽得到
+  say(line, 3);
+  if (G.on) { // 玩到一半，她的話直接蓋在螢幕上
+    const d = document.createElement('div'); d.textContent = line;
+    d.style.top = rand(12, 62) + '%'; d.style.transform = `rotate(${rand(-7, 7)}deg)`;
+    $('demoSay').appendChild(d); setTimeout(() => d.remove(), 3500); return;
+  }
+  const p = herHead().project(camera);
+  if (p.z > 1 || Math.abs(p.x) > 0.95) toast(`門口傳來：「${line}」`, 'bad');
+}
+async function techEvent(shop) {
+  const s = shop.side, inside = () => (P.pos.x - shop.fx) * s > -0.3 && P.pos.z > shop.z1 && P.pos.z < shop.z2;
+  tech = shop; shop.visited = true;
+  if (H.photo) { H.photo = false; changeMood(-8, '沒幫她拍照'); }
+  setTask('走到展示桌試玩，逛夠就走出去');
+  yell('欸你去哪');
+  let there = false;
+  const walk = herWalkTo([V(shop.fx - s * 1.4, 0, shop.zc + 2.5)]).then(() => { there = true; H.yawOverride = faceToward(P.pos); if (inside()) yell('你要看多久？'); });
+  let t = 0, total = 0, line = 0, fights = B.n;
+  while (inside() && !S.over) {
+    await nextFrame();
+    if (B.n !== fights) { fights = B.n; t = 0; line = 0; } // 吵完一架，重新開始累積
+    if (fx.call > S.t) continue;                           // 她在講電話，沒空氣你
+    t += lastDt; total += lastDt;
+    S.mood = clamp(S.mood - (1 + t * 0.2) * lastDt, 0, 100); // 待越久漲越快
+    if (there) H.yawOverride = faceToward(P.pos);
+    if (line < TECH_LINES.length && t > TECH_LINES[line][0]) { yell(TECH_LINES[line++][1]); F.react = 0.3; }
+  }
+  if (S.over) return;
+  tech = null; closeDemo(); S.lastLine = '我只是看看';
+  await walk;
+  if (S.over) return;
+  H.yawOverride = faceToward(P.pos);
+  say(total < 6 ? '這麼快？' : total < 14 ? '看夠了喔' : '下次你自己來', 2.5);
+  await wait(1);
+  if (S.over) return;
+  H.yawOverride = null; setTask('跟著她');
+  await herWalkTo([V(0, 0, shop.zc + H.dir * 1.5)]);
+  H.lastDoor = shop.i; H.state = 'walk';
+}
+
 // ---------- 走廊問題 ----------
 const QUESTIONS = [
   { q: '你會不會累？', opts: [['不會啊', 1, '那再逛一下'], ['有一點', 0, '喔，那你先回家啊'], ['腳快斷了', 0, '你很誇張欸']] },
@@ -1564,7 +1679,7 @@ function aliveText() {
 }
 async function endGame(kind) {
   if (S.over) return;
-  S.over = true; camFocus = false; findTask = null; asking && asking.finish(-1); waits = [];
+  closeDemo(); S.over = true; camFocus = false; findTask = null; asking && asking.finish(-1); waits = [];
   cone.visible = false; $('warn').classList.remove('on');
   if (kind === 'dead') {
     P.collapsed = true; P.sitting = null;
@@ -1695,6 +1810,7 @@ function vsAsk(opts) { // 2 秒內選一句，回傳 [選了哪個, 花了幾秒
   });
 }
 async function startFight() {
+  closeDemo();
   B.on = true; B.t = 0; B.waits = []; B.n++; B.ask = null;
   B.you = 100; B.max = B.her = 100 + (B.n - 1) * 25; B.v = 1;
   for (const k in keys) keys[k] = false; M.held.phone = M.held.smile = false;
@@ -1765,7 +1881,7 @@ function loop(now) {
   if (S.started && !S.over) {
     S.t += dt;
     const ready = waits.filter(w => w.t <= S.t); waits = waits.filter(w => w.t > S.t); ready.forEach(w => w.r());
-    updateMoves(dt); updateCards(dt); updatePlayer(dt); updateHer(dt); updateAsk(dt);
+    updateMoves(dt); updateCards(dt); updatePlayer(dt); updateHer(dt); updateTech(); updateDemo(dt); updateAsk(dt);
     if (S.stamina <= 0) endGame('dead');
     else if (S.mood <= 0) startFight();
     else if (S.t >= GAME_SECONDS) endGame('win');
@@ -1794,6 +1910,8 @@ $('go').addEventListener('click', () => {
   // 試玩跳關：?jump=beauty / clothes / shoes
   const jump = new URLSearchParams(location.search).get('jump');
   const sh = ENTERABLE.has(jump) && shops.find(x => x.kind === jump);
+  const tj = jump === 'tech' && shops.find(x => x.kind === 'tech');
+  if (tj) { H.pos.set(0, 0, tj.zc + 1.5); P.pos.set(0, 0, tj.zc + 6); S.stamina = 40; }
   if (sh) {
     H.lastDoor = sh.i; H.pos.set(sh.side * 2, 0, sh.zc); P.pos.set(0, 0, sh.zc + 4);
     runShop(sh);
@@ -1802,4 +1920,4 @@ $('go').addEventListener('click', () => {
 $('again').addEventListener('click', () => location.reload());
 
 // 測試用：?debug 可以在 console 操作
-if (location.search.includes('debug')) window.DBG = { B, startFight, F, hand, fx, roadCards, useCard, M, her, takePhoto, toggleHand, S, P, H, shops, runShop, endGame, cam: v => { camYaw = v; } };
+if (location.search.includes('debug')) window.DBG = { get tech() { return tech; }, G, B, startFight, F, hand, fx, roadCards, useCard, M, her, takePhoto, toggleHand, S, P, H, shops, runShop, endGame, cam: v => { camYaw = v; } };
