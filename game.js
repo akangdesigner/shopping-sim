@@ -224,13 +224,13 @@ const SHOP_INFO = {
   clothes: { names: ['優衣褲', '無印涼品', '古遲到', 'NEET'], glow: '#a9cfff', wall: '#ebe8e2', floor: 'wood' },
   drink: { names: ['五十難', '可不渴'], glow: '#a8e59b', wall: '#dfe6d8', floor: 'tile' },
   tech: { names: ['燦昆蟲', '水果手機行'], glow: '#b9c4ff', wall: '#e6e7ea', floor: 'tile' },
-  food: { names: ['美食擠'], glow: '#ffb067', wall: '#f0e2cf', floor: 'tile' },
+  food: { names: ['大食呆'], glow: '#ffb067', wall: '#f0e2cf', floor: 'tile' },
   book: { names: ['誠實品', '金石糖'], glow: '#ffd9a0', wall: '#e4d6c3', floor: 'wood' },
   claw: { names: ['夾不到', '夾到哭'], glow: '#ff9dd6', wall: '#e9dcf2', floor: 'tile' },
   bed: { names: ['宜家家居然', '席夢失'], glow: '#dcc2ff', wall: '#ebe4ee', floor: 'wood' },
 };
 const LOGO_NAMES = ['屈原氏', '寶鴨', '康是沒', '絲芙蘿蔔', '阿迪不達', '耐操', '新百不倫', '勃肯雞', '優衣褲', '無印涼品', '古遲到', 'NEET', '五十難', '可不渴', '燦昆蟲', '水果手機行', '誠實品', '金石糖', '寶島眼淚', '小林看不見', '宜家家居然', '席夢失', '香奶奶', '雅詩蘭呆'];
-const CANVAS_LOGO = { 夾不到: ['#ff5c93', '#ffd23f', '#4a1430', '🧸'], 夾到哭: ['#ff5c93', '#ffd23f', '#4a1430', '🧸'], 美食擠: ['#f07a2b', '#fff1c9', '#5a2408', '🍜'] }; // 沒有圖檔的招牌直接畫
+const CANVAS_LOGO = { 夾不到: ['#ff5c93', '#ffd23f', '#4a1430', '🧸'], 夾到哭: ['#ff5c93', '#ffd23f', '#4a1430', '🧸'], 大食呆: ['#f07a2b', '#fff1c9', '#5a2408', '🍜'] }; // 沒有圖檔的招牌直接畫
 const logoCache = {};
 function logoMat(name) { // 招牌圖（logos/00.jpg～23.jpg），3:1
   const i = LOGO_NAMES.indexOf(name);
