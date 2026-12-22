@@ -182,6 +182,7 @@ const poster = (hue, line) => canvasTex(512, 720, (g, w, h) => { // 燈箱海報
 });
 
 // ================= 走廊 =================
+const plants = [];
 const CORR_START = 8, CORR_END = -(SHOP_N * SHOP_LEN) - 2;
 const ceilMat = new THREE.MeshStandardMaterial({ color: '#f4eee4', roughness: 0.95, emissive: '#fff0dc', emissiveIntensity: 0.28 }), lampMat = glow('#fff4e0', 1.6);
 {
@@ -207,6 +208,7 @@ const ceilMat = new THREE.MeshStandardMaterial({ color: '#f4eee4', roughness: 0.
   // 盆栽
   const leafG = new THREE.SphereGeometry(1, 8, 6);
   for (let z = -22; z > CORR_END + 10; z -= 40) {
+    plants.push({ x: 3.6, z });
     cyl(0.5, 0.38, 0.75, mat('#3b3a3c', 0.4), 3.6, 0.375, z, scene, 28); addCollider(3.1, 4.1, z - 0.5, z + 0.5, 0.75);
     cyl(0.45, 0.45, 0.03, mat('#3a2a1e', 1), 3.6, 0.75, z, scene);
     for (let k = 0; k < 26; k++) {
@@ -820,6 +822,7 @@ function updateMoves(dt) {
     else if (S.bags > 2) dropHand('你袋子一直打到我');
     else if (M.handT > 14) dropHand('你手好多汗');
   }
+  $('smile').textContent = ex && !ex.done ? '打招呼' : '假笑';
   $('smile').classList.toggle('on', M.smile); $('smile').classList.toggle('call', !!H.look);
   $('act').classList.toggle('on', M.phone); $('act').classList.toggle('call', !!H.photo);
   document.body.classList.toggle('asking', !!asking);
@@ -935,6 +938,12 @@ function nearestLip() {
 function findAction() {
   if (P.collapsed) return [null];
   if (tech && !P.sitting) { const tb = nearTable(); if (G.on) return ['drop', tb, '放']; if (tb) return ['demo', tb, '試玩']; }
+  if (P.hiding) return ['unhide', null, '站起來'];
+  if (ex && !ex.done && !P.sitting) {
+    const pl = plants.find(p => Math.hypot(p.x - P.pos.x, p.z - P.pos.z) < 2);
+    if (pl) return ['hide', pl, '躲起來'];
+    if (S.bags >= 2 && !ex.shield) return ['shield', null, '擋臉'];
+  }
   if (order && !P.sitting && !asking) {
     if (!order.got && Math.hypot(P.pos.x - order.shop.side * (CORR_HALF + 7.5), P.pos.z - order.shop.zc) < 2.4) return queueLeft(order.shop) ? ['queue', null, '排隊中'] : ['order', null, '點餐'];
     if (order.got && distToHer() < 2) return ['giveOrder', null, '飲料給她'];
@@ -958,6 +967,9 @@ function doAction() {
   if (actionKind === 'hand') return toggleHand();
   if (actionKind === 'drink') return drinkIt();
   if (actionKind === 'phone') { M.held.phone = true; return; }
+  if (actionKind === 'hide') return hideBehind(actionTarget);
+  if (actionKind === 'unhide') { P.hiding = null; return; }
+  if (actionKind === 'shield') { ex.shield = true; return; }
   if (actionKind === 'queue') return toast(`前面還有 ${queueLeft(order.shop)} 個人`);
   if (actionKind === 'order') return orderAtCounter();
   if (actionKind === 'giveOrder') { order.given = true; return; }
@@ -1001,6 +1013,10 @@ function updatePlayer(dt) {
     P.yaw = wrap(P.yaw + clamp(wrap(H.yaw - P.yaw), -4 * dt, 4 * dt));
     if (look.hold <= 0) camYaw = wrap(camYaw + wrap(P.yaw - camYaw) * Math.min(1, dt * 2.2));
   }
+  else if (P.hiding) {
+    P.speed = 0; P.back = false;
+    if (mag > 0.5) P.hiding = null;
+  }
   else if (P.sitting) {
     P.speed = 0;
     if (mag > 0.5) { doActionStandAuto(); }
@@ -1031,7 +1047,7 @@ function updatePlayer(dt) {
     if (look.id !== null || q || look.hold > 0) P.yaw = turnTo(P.yaw, camYaw, dt);
   }
   let walkV = P.speed; // 腳步動畫用實際走的速度，頂著牆不會原地踏步
-  if (P.collapsed || P.sitting || M.hand) P.vx = P.vz = 0;
+  if (P.collapsed || P.sitting || P.hiding || M.hand) P.vx = P.vz = 0;
   else {
     const x0 = P.pos.x, z0 = P.pos.z;
     P.pos.x += P.vx * dt; P.pos.z += P.vz * dt;
@@ -1081,19 +1097,25 @@ function updatePlayer(dt) {
     me.arms.forEach(a => { a.rotation.z = 0; });
     myCup.visible = !!(M.drink || order && order.got);
     if (myCup.visible) me.arms[0].rotation.x = -1.1;
+    const up = ex && ex.shield; // 袋子舉到臉前面
+    if (up) bagGroup.position.set(0, 2.06, 0.34); // 兩袋併攏擋在臉前
+    bagGroup.scale.x = up ? 0.6 : 1;
+    if (up) me.arms.forEach(a => { a.rotation.x = -2.1; });
+    if (P.hiding) { me.root.position.y = -0.42; me.legs.forEach(l => { l.rotation.x = -1.35; }); me.head.rotation.x = 0.3; }
     if (M.hand) { me.arms[0].rotation.x = 0; me.arms[0].rotation.z = -0.22; me.arms[1].rotation.z = 0.22; }
   }
 }
 function doActionStandAuto() { P.sitting = null; const f = V(Math.sin(P.yaw), 0, Math.cos(P.yaw)); P.pos.addScaledVector(f, 0.9); }
 
-function dropBag() {
+function dropBag(quiet) {
   S.bags--; renderBags(); P.sway *= 0.2; P.swayV = 0; S.stats.drops++;
   const m = new THREE.Group();
   { const b = new THREE.Group(); paperBag(pick(BAG_COLORS), b); b.rotation.x = -1.45; b.position.y = 0.1; m.add(b); }
-  const side = V(Math.cos(P.yaw), 0, -Math.sin(P.yaw)).multiplyScalar(Math.sign(P.sway) * 1.2);
+  const side = V(Math.cos(P.yaw), 0, -Math.sin(P.yaw)).multiplyScalar(quiet ? rand(0.6, 1.1) * (S.bags % 2 ? 1 : -1) : Math.sign(P.sway) * 1.2);
   m.position.copy(P.pos).add(side); collide(m.position, 0.3);
   scene.add(m);
   dropped.push({ mesh: m, pos: m.position, noticed: false });
+  if (quiet) return;
   changeMood(-6, '袋子掉了');
   toast('轉太快，袋子甩出去了 → 回去撿', 'bad');
 }
@@ -1695,6 +1717,79 @@ async function drinkEvent(shop) {
   H.yawOverride = null; H.lastDoor = shop.i; H.state = 'walk';
 }
 
+// ---------- 遇到前女友：用動作選，每種賠的東西不同 ----------
+let ex = null, exMet = false;
+const exP = makePerson({ female: true, shirt: '#f2b632', pants: '#2b2b30', skin: '#f4d4b8', hair: '#8a5228' });
+exP.g.visible = false;
+{ const t = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTexture('前女友', '#7a1f35', '#ffffff', 384, 128), depthTest: false, toneMapped: false })); t.scale.set(1.05, 0.35, 1); t.position.y = 2.3; exP.g.add(t); }
+function hideBehind(pl) {
+  P.hiding = pl; P.pos.set(pl.x + 0.95, 0, pl.z); collide(P.pos, 0.3);
+  P.yaw = -Math.PI / 2; S.stamina = Math.max(1, S.stamina - 20); toast('蹲著提袋子很累　體力 -20', 'bad');
+  if (ex && ex.dist < 3.2) ex.saw = true; // 太晚躲，被看到了
+}
+function exSay(text, dur = 2.6) { $('bubble2').textContent = text; $('bubble2').style.display = 'block'; ex.talk = dur; }
+function updateEx(dt) {
+  if (!ex) {
+    if (exMet || S.t < 70 || H.state !== 'walk' || H.look || asking || M.hand || P.sitting || fx.call > S.t || distToHer() > 7 || Math.abs(P.pos.x) > 5) return;
+    const pl = plants.find(p => { const a = (p.z - P.pos.z) * H.dir; return a > 2.5 && a < 8; });
+    if (!pl) return;
+    exMet = true; ex = { dir: H.dir, x: -1.8, z: P.pos.z + H.dir * 17, dist: 17, shield: false, done: null, talk: 0, t: 0, v: 1.7, saw: false };
+    exP.g.visible = true;
+    H.state = 'event'; H.yawOverride = -Math.PI / 2; say('欸這個包好好看', 3); // 她剛好在看櫥窗
+    $('exTip').classList.remove('hide'); $('task').classList.add('hide');
+    return;
+  }
+  ex.t += dt;
+  const stop = ex.done && ex.talk > 0 && ex.done !== 'pass';
+  if (!stop) {
+    ex.z -= ex.dir * ex.v * dt;
+    if (!ex.done && !P.hiding && ex.dist < 8) ex.x += clamp(clamp(P.pos.x, -4.5, 4.5) + 0.9 - ex.x, -1, 1) * dt; // 慢慢往你這邊靠
+    const hx = ex.x - H.pos.x; // 從女友旁邊繞過去，不要穿過她
+    if (her.g.visible && Math.abs(ex.z - H.pos.z) < 2 && Math.abs(hx) < 1.1) ex.x += (hx < 0 ? -1 : 1) * 2.2 * dt;
+    animWalk(exP, ex.v, dt); exP.arms[0].rotation.x = -exP.legs[0].rotation.x; exP.arms[1].rotation.x = -exP.legs[1].rotation.x;
+  } else { exP.legs.forEach(l => { l.rotation.x = 0; }); exP.arms[1].rotation.x = -2.6; exP.arms[1].rotation.z = Math.sin(ex.t * 12) * 0.3; }
+  if (!stop) exP.arms[1].rotation.z = 0;
+  const dx = P.pos.x - ex.x, dz = P.pos.z - ex.z; ex.dist = Math.hypot(dx, dz);
+  exP.g.position.set(ex.x, 0, ex.z);
+  exP.g.rotation.y = turnTo(exP.g.rotation.y, stop ? Math.atan2(dx, dz) : ex.dir > 0 ? Math.PI : 0, dt);
+  if (ex.talk > 0) {
+    ex.talk -= dt;
+    const p = exP.g.position.clone().setY(2.7).project(camera), on = p.z < 1 && ex.talk > 0;
+    $('bubble2').style.display = on ? 'block' : 'none';
+    $('bubble2').style.left = clamp((p.x + 1) / 2 * innerWidth, 90, innerWidth - 90) + 'px'; $('bubble2').style.top = clamp((1 - p.y) / 2 * innerHeight, 150, innerHeight - 40) + 'px';
+  }
+  if (!ex.done) {
+    $('exDist').textContent = `${Math.max(0, Math.round(ex.dist))} 公尺`;
+    $('exBag').classList.toggle('off', S.bags < 2); $('exHide').classList.toggle('now', !!P.hiding); $('exBag').classList.toggle('now', ex.shield);
+    const passed = (P.pos.z - ex.z) * ex.dir > 0.3;
+    if (M.smile && ex.dist < 5) finishEx('hi');
+    else if (ex.dist < 1.9 || passed) {
+      if (ex.saw) finishEx('late');
+      else if (P.hiding) finishEx('hide');
+      else if (Math.abs(P.pos.x) > CORR_HALF) finishEx('shop');
+      else if (ex.shield) finishEx('shield');
+      else if (P.speed > 0.5) finishEx(Math.random() < 0.5 ? 'lucky' : 'called');
+      else finishEx('stare');
+    }
+  } else if ((P.pos.z - ex.z) * ex.dir > 16) { ex = null; exP.g.visible = false; $('bubble2').style.display = 'none'; }
+}
+async function finishEx(how) {
+  const e = ex; e.done = ['hi', 'late', 'called', 'stare'].includes(how) ? how : 'pass';
+  $('exTip').classList.add('hide');
+  const her = (line, d, why) => { H.yawOverride = faceToward(P.pos); say(line, 3); if (d) changeMood(d, why); };
+  if (how === 'hi') { exSay('欸，好久不見'); S.lastLine = '嗨'; await wait(1.6); her('她誰？', -20, '跟前女友打招呼'); }
+  else if (how === 'called') { exSay('欸！是你喔！'); S.lastLine = '我沒看到她'; await wait(1.6); her('你剛剛是假裝沒看到？', -35, '裝沒看到被叫住'); }
+  else if (how === 'stare') { exSay('……你看什麼'); S.lastLine = '我在看出口'; await wait(1.6); her('你看她看很久欸', -30, '愣在原地看她'); }
+  else if (how === 'late') { exSay('你躲在那邊幹嘛'); S.lastLine = '我在綁鞋帶'; await wait(1.6); her('你在躲誰？', -35, '躲太慢被看到'); }
+  else if (how === 'shield') { await wait(1); if (S.over) return; e.shield = false; const n = Math.min(2, S.bags); for (let k = 0; k < n; k++) dropBag(true); toast('手一滑，掉了 2 袋 → 趁她沒發現撿回來', 'bad'); S.lastLine = '我在看袋子的材質'; }
+  else if (how === 'shop') { await wait(0.8); her('你突然跑進去幹嘛', -10, '莫名其妙跑進店裡'); }
+  else if (how === 'hide') { await wait(1.4); toast('她走過去了', 'good'); P.hiding = null; S.lastLine = '我在看盆栽'; }
+  else { await wait(1); toast('她沒認出你', 'good'); S.lastLine = '我什麼都沒看到'; }
+  if (S.over) return;
+  await wait(2); if (S.over) return;
+  H.yawOverride = null; setTask('跟著她'); H.state = 'walk'; say('走吧', 1.5);
+}
+
 // ---------- 走廊問題 ----------
 const QUESTIONS = [
   { q: '你會不會累？', opts: [['不會啊', 1, '那再逛一下'], ['有一點', 0, '喔，那你先回家啊'], ['腳快斷了', 0, '你很誇張欸']] },
@@ -1866,7 +1961,7 @@ function aliveText() {
 }
 async function endGame(kind) {
   if (S.over) return;
-  closeDemo(); S.over = true; camFocus = false; findTask = null; asking && asking.finish(-1); waits = [];
+  closeDemo(); P.hiding = null; $('exTip').classList.add('hide'); $('bubble2').style.display = 'none'; S.over = true; camFocus = false; findTask = null; asking && asking.finish(-1); waits = [];
   cone.visible = false; $('warn').classList.remove('on');
   if (kind === 'dead') {
     P.collapsed = true; P.sitting = null;
@@ -2113,7 +2208,7 @@ function loop(now) {
   if (S.started && !S.over) {
     S.t += dt;
     const ready = waits.filter(w => w.t <= S.t); waits = waits.filter(w => w.t > S.t); ready.forEach(w => w.r());
-    updateMoves(dt); updateCards(dt); updatePlayer(dt); updateHer(dt); updateTech(); updateDemo(dt); updateAsk(dt);
+    updateMoves(dt); updateCards(dt); updatePlayer(dt); updateHer(dt); updateTech(); updateEx(dt); updateDemo(dt); updateAsk(dt);
     if (S.stamina <= 0) endGame('dead');
     else if (S.mood <= 0) startFight();
     else if (S.t >= GAME_SECONDS) endGame('win');
@@ -2144,6 +2239,7 @@ $('go').addEventListener('click', () => {
   const sh = ENTERABLE.has(jump) && shops.find(x => x.kind === jump);
   const tj = ['tech', 'drink'].includes(jump) && shops.find(x => x.kind === jump);
   if (tj) { H.pos.set(0, 0, tj.zc + 1.5); P.pos.set(0, 0, tj.zc + 6); S.stamina = 40; }
+  if (jump === 'ex') { const pz = plants[1].z; H.lastDoor = Math.round((-12 - pz) / SHOP_LEN); H.pos.set(0, 0, pz + 3); P.pos.set(0, 0, pz + 6.5); S.t = 70; addBags(3); }
   if (sh) {
     H.lastDoor = sh.i; H.pos.set(sh.side * 2, 0, sh.zc); P.pos.set(0, 0, sh.zc + 4);
     runShop(sh);
@@ -2152,4 +2248,4 @@ $('go').addEventListener('click', () => {
 $('again').addEventListener('click', () => location.reload());
 
 // 測試用：?debug 可以在 console 操作
-if (location.search.includes('debug')) window.DBG = { get tech() { return tech; }, get order() { return order && { ...order, name: drinkName(order.want) }; }, G, B, startFight, F, hand, fx, roadCards, useCard, M, her, takePhoto, toggleHand, S, P, H, shops, runShop, endGame, cam: v => { camYaw = v; } };
+if (location.search.includes('debug')) window.DBG = { get tech() { return tech; }, get ex() { return ex; }, plants, doAction, get order() { return order && { ...order, name: drinkName(order.want) }; }, G, B, startFight, F, hand, fx, roadCards, useCard, M, her, takePhoto, toggleHand, S, P, H, shops, runShop, endGame, cam: v => { camYaw = v; } };

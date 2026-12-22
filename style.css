@@ -84,7 +84,7 @@ canvas{display:block}
 #herFace,#hud .pad{width:20px;font-size:17px;line-height:1;text-align:center;flex:none}
 
 /* 嘴砲攻防戰 */
-.fighting #hud,.fighting #task,.fighting #fx,.fighting #warn,.fighting #toasts,.fighting #bubble,.fighting #cards,.fighting #btns,.fighting #ask,.fighting #tip,.fighting #photo,.fighting #joy{display:none!important}
+.fighting #hud,.fighting #task,.fighting #fx,.fighting #warn,.fighting #toasts,.fighting #bubble,.fighting #cards,.fighting #btns,.fighting #ask,.fighting #tip,.fighting #photo,.fighting #joy,.fighting #exTip,.fighting #bubble2{display:none!important}
 #vs{position:fixed;inset:0;z-index:30;overflow:hidden;font-family:"PingFang TC","Noto Sans TC",sans-serif;touch-action:none}
 #vs.hide{display:none}
 .vsTop{position:absolute;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(900px,94vw);display:flex;gap:26px;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.4)}
@@ -146,3 +146,11 @@ canvas{display:block}
 #calm:disabled { background: #444; color: #aaa; }
 @media (max-width: 700px) { #vsOpts { flex-wrap: nowrap; } #vsOpts button.hit { flex: none; min-height: 44px; } }
 #preach.pre { visibility: hidden; pointer-events: none; }
+
+/* 遇到前女友 */
+#bubble2 { position: fixed; left: 0; top: 0; background: #7a1f35; color: #fff; border: 3px solid #fff; border-radius: 14px; padding: 6px 11px; font-weight: 800; font-size: 15px; white-space: nowrap; z-index: 9; transform: translate(-50%, -100%); pointer-events: none; display: none; }
+#exTip { position: fixed; left: max(20px, calc(50% - 720px)); top: 50%; transform: translateY(-50%); width: 250px; background: rgba(30,24,36,.88); color: #fff; border-radius: 14px; padding: 12px 14px; z-index: 10; pointer-events: none; font-size: 15px; }
+#exTip b { display: block; margin-bottom: 6px; color: #ffd23f; font-size: 16px; }
+#exTip p { margin: 0; padding: 5px 6px; display: flex; justify-content: space-between; font-weight: 700; border-radius: 6px; }
+#exTip i { font-style: normal; color: #ff9d9d; } #exTip .off { opacity: .35; } #exTip .now { background: #2f7a4d; }
+@media (max-width: 1000px) { #exTip { left: 50%; top: calc(62px + env(safe-area-inset-top)); transform: translateX(-50%); width: min(300px, 92vw); font-size: 13px; padding: 8px 12px; } #exTip b { font-size: 14px; margin-bottom: 2px; } #exTip p { padding: 2px 6px; } }
