@@ -1177,7 +1177,7 @@ function doAction() {
   if (actionKind === 'demo') return openDemo();
   if (actionKind === 'drop') return dropBlock();
   if (actionKind === 'buy') { M.drink = pick(DRINKS); actionTarget.sold = S.t + 40; toast(`買了「${M.drink[0]}」，拿去給她`, 'good'); return; }
-  if (actionKind === 'give') { const [dk, line] = M.drink; M.drink = false; changeMood(12, `給她「${dk}」`); say(line, 2.8); S.lastLine = '半糖少冰'; return; }
+  if (actionKind === 'give') { const [dk, line] = M.drink; M.drink = false; const thirsty = H.thirst === 1; if (thirsty) { H.thirst = 2; H.timer = 2; } changeMood(thirsty ? 30 : 12, `給她「${dk}」`); say(line, 2.8); S.lastLine = '半糖少冰'; return; }
   if (actionKind === 'sit') { M.hand = false; P.sitting = actionTarget; P.pos.copy(actionTarget.pos); P.yaw = actionTarget.yaw; toast('坐下滑手機…'); }
   else if (actionKind === 'stand') { P.sitting = null; const f = V(Math.sin(P.yaw), 0, Math.cos(P.yaw)); P.pos.addScaledVector(f, 0.9); }
   else if (actionKind === 'pickup') {
@@ -1392,6 +1392,9 @@ function updateHer(dt) {
     if ((H.dir < 0 && H.pos.z < CORR_END + 6) || (H.dir > 0 && H.pos.z > CORR_START - 6)) {
       H.dir *= -1; H.lastDoor = -1; say(H.dir > 0 ? '往回逛一下' : '那邊還沒逛');
     }
+    // 剛離開飲料店又喊渴：停下來等，聽得懂的人會回頭去買
+    const ds = !M.drink && !order && !M.hand && !(M.reach > 0) && !H.look && !asking && !ex && fx.call < S.t && shops.find(x => x.kind === 'drink' && x.visited && !x.thirst && Math.abs(Math.abs(H.pos.z - x.zc) - 14) < 3);
+    if (ds) { ds.thirst = true; H.thirst = 1; H.state = 'window'; H.timer = 40; H.windowYaw = pick([-1, 1]) * Math.PI / 2; say('剛剛那杯一下就喝完了，好渴喔', 4); return; }
     // 經過店門
     const i = Math.round((-12 - H.pos.z) / SHOP_LEN);
     if (i >= 0 && i < SHOP_N && i !== H.lastDoor && Math.abs(H.pos.z - doorZ(i)) < 0.4) {
@@ -1404,7 +1407,8 @@ function updateHer(dt) {
     H.yaw = wrap(H.yaw + clamp(wrap(H.windowYaw - H.yaw), -5 * dt, 5 * dt));
     if (H.timer <= 0) {
       H.state = 'walk';
-      if (H.photo) { H.photo = false; changeMood(-8, '沒幫她拍照'); say('叫你拍個照都不要'); setTask('跟著她'); }
+      if (H.thirst) { if (H.thirst === 1) say('算了，走吧'); H.thirst = 0; }
+      else if (H.photo) { H.photo = false; changeMood(-8, '沒幫她拍照'); say('叫你拍個照都不要'); setTask('跟著她'); }
       else if (Math.random() < 0.7) { say(pick(['這個我買了', '好啦就這一個', '你先幫我拿'])); addBags(1, '又一袋給你'); }
     }
   } else if (H.state === 'wait') {
@@ -1425,7 +1429,7 @@ function updateHer(dt) {
   }
 
   // 回頭檢查
-  if (!H.look && !M.hand && !H.photo && fx.call < S.t && (H.state === 'walk' || H.state === 'window') && !asking) {
+  if (!H.look && !M.hand && !H.photo && !H.thirst && fx.call < S.t && (H.state === 'walk' || H.state === 'window') && !asking) {
     H.lookT -= dt;
     if (H.lookT <= 0) {
       H.lookT = rand(6, 11);
@@ -1442,7 +1446,7 @@ function updateHer(dt) {
   // 跟丟／太近
   if (['walk', 'window', 'wait'].includes(H.state) && !S.over) {
     const d = distToHer();
-    if (d > 13 && H.state !== 'wait') {
+    if (d > 13 && H.state !== 'wait' && !H.thirst) {
       lostT += dt;
       if (lostT > 1.5 && lostT - dt <= 1.5) say('欸你跟上啦');
       if (lostT > 5) {
