@@ -235,3 +235,6 @@ canvas{display:block}
 .asking #joy:not(.on),.asking #look:not(.on),.noLook #look,.fighting #look{display:none!important}
 @media (max-height:480px){.touch #btns{flex-direction:row;bottom:14px}.touch #look:not(.on){top:calc(100% - 170px)}.touch #joy:not(.on){top:calc(100% - 100px)}}
 .closeup #btns,.closeup #joy,.closeup #look,.closeup #cards{display:none!important} /* 看口紅特寫：別擋到 */
+
+#faceBox{position:fixed;width:124px;height:124px;border:5px solid #fff;border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,.35);z-index:9;pointer-events:none;visibility:hidden}
+#faceBox.on{visibility:visible;animation:deal .12s}

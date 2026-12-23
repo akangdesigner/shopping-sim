@@ -997,7 +997,6 @@ function takePhoto() {
   } else if (ok && M.freePhoto !== H.lastDoor) { M.freePhoto = H.lastDoor; changeMood(2); say('欸偷拍喔'); }
   else say(ok ? '拍夠了沒' : '你在拍什麼');
 }
-const smileShake = () => M.cramp > 0 ? Math.max(0, (M.cramp - 3) * 1.6) : M.smile ? 0.35 + 0.65 * (M.smileT / 6) ** 1.5 : 0;
 function updateMoves(dt) {
   M.handCD -= dt; M.photoCD -= dt; M.cramp -= dt;
   const free = !P.sitting && !P.collapsed;
@@ -1022,9 +1021,6 @@ function updateMoves(dt) {
   }
   $('smile').textContent = C.on ? '不夾了' : ex && !ex.done ? '打招呼' : '假笑';
   $('smile').classList.toggle('on', M.smile); $('smile').classList.toggle('call', !!H.look);
-  const sk = smileShake(), jig = (a, n) => `translate(${(Math.sin(S.t * a) * n * sk).toFixed(1)}px,${(Math.cos(S.t * a * 1.3) * n * sk).toFixed(1)}px)`;
-  $('smile').style.transform = sk ? `${jig(67, 4)} scale(.94)` : '';
-  $('face').style.transform = sk ? `${jig(61, 3)} scale(${(1 + sk * 0.25).toFixed(2)})` : '';
   $('act').classList.toggle('on', M.phone); $('act').classList.toggle('call', !!H.photo);
   document.body.classList.toggle('asking', !!asking);
   $('face').textContent = P.collapsed ? '😵' : M.cramp > 0 ? '🥴' : M.smile ? '😁' : P.sitting || M.phone ? '😌' : S.stamina < 25 ? '😩' : S.stamina < 60 ? '😑' : '🙂';
@@ -1316,11 +1312,57 @@ function updatePlayer(dt) {
     if (P.hiding) { me.root.position.y = -0.42; me.legs.forEach(l => { l.rotation.x = -1.35; }); me.head.rotation.x = 0.3; }
     if (M.hand) { me.arms[0].rotation.x = 0; me.arms[0].rotation.z = -0.22; me.arms[1].rotation.z = 0.22; }
   }
-  // 假笑硬撐：越久抖越大，抽筋那一下最大
-  const k = P.collapsed || S.over ? 0 : smileShake();
-  me.root.position.x = Math.sin(S.t * 71) * 0.022 * k;
-  me.root.rotation.z = Math.sin(S.t * 57) * 0.035 * k;
-  me.head.rotation.z = Math.sin(S.t * 83) * 0.13 * k + (M.cramp > 0 && !P.collapsed ? 0.2 : 0);
+  myFace(dt);
+}
+// 假笑的臉：嘴巴咧開、眼睛沒在笑，撐久了嘴角開始抽，抽筋就歪掉
+const grin = new THREE.Group(), cheeks = [];
+{
+  const W = 0.142, Hh = 0.062, Y = -0.07;
+  const tex = canvasTex(512, 224, (g, w, h) => {
+    const p = new Path2D('M22 42 Q256 92 490 42 Q440 206 256 206 Q72 206 22 42Z');
+    g.fillStyle = '#fffdf6'; g.fill(p); g.save(); g.clip(p);
+    g.strokeStyle = '#b9aca0'; g.lineWidth = 5; for (let x = 76; x < 500; x += 60) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+    g.beginPath(); g.moveTo(20, 118); g.quadraticCurveTo(256, 162, 492, 118); g.stroke(); g.restore();
+    g.strokeStyle = '#8f4a44'; g.lineWidth = 13; g.lineJoin = 'round'; g.stroke(p);
+  });
+  const geo = new THREE.PlaneGeometry(W, Hh, 14, 4), a = geo.attributes.position;
+  for (let k = 0; k < a.count; k++) a.setZ(k, 0.15 * Math.sqrt(Math.max(0, 1 - (a.getX(k) / 0.135) ** 2 - ((a.getY(k) + Y) / 0.17) ** 2)) + 0.004);
+  grin.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false })));
+  grin.position.y = Y; me.head.add(grin);
+  for (const e of [-1, 1]) { const c = mesh(capG, mat('#f0a08c', 0.7), e * 0.082, -0.028, 0.107, me.head, false); c.scale.set(0.026, 0.018, 0.016); cheeks.push(c); }
+}
+let grinK = 0;
+const faceUp = () => S.started && !S.over && !P.collapsed && (M.smile || M.cramp > 2.2);
+function myFace(dt) {
+  const f = me.face, crampK = M.cramp > 0 && !P.collapsed && !S.over ? Math.min(1, M.cramp / 1.5) : 0, on = !S.over && !P.collapsed && (M.smile || crampK > 0);
+  grinK += ((on ? 1 : 0) - grinK) * (1 - Math.exp(-(on ? 26 : 12) * dt)); // 一秒變臉
+  const show = grinK > 0.06; grin.visible = show; f.mouth.visible = !show; cheeks.forEach(c => { c.visible = show; });
+  // 嘴角一抽一抽：不是一直抖，隔一下抽一次，越撐抽得越密
+  const hold = clamp((M.smileT - 1.8) / 4.2, 0, 1), beat = (S.t * (1.1 + hold * 2.6)) % 1;
+  const tw = M.smile && hold > 0 && beat < 0.32 ? Math.sin(beat / 0.32 * Math.PI * 2) * (0.35 + 0.65 * hold) : 0;
+  grin.scale.set((0.55 + 0.45 * grinK) * (1 + hold * 0.06 - crampK * 0.12), grinK * (1 - hold * 0.15), 1);
+  grin.rotation.z = tw * 0.1 + crampK * 0.3; grin.position.x = tw * 0.004 + crampK * 0.01;
+  cheeks[0].position.y = -0.028; cheeks[1].position.y = -0.028 + Math.abs(tw) * 0.012 + crampK * 0.014;
+  f.brows.forEach((b, k) => { b.position.y = 0.058 + grinK * 0.012 + (k ? Math.abs(tw) * 0.01 + crampK * 0.012 : -crampK * 0.012); b.rotation.z = b.userData.e * (0.06 - grinK * 0.22); });
+}
+// 按住假笑時的正面特寫，貼在按鈕上方
+const faceCam = new THREE.PerspectiveCamera(30, 1, 0.05, 6), FACE = 124;
+function drawFace() {
+  const el = $('faceBox'), on = faceUp(); el.classList.toggle('on', on);
+  if (!on) return;
+  const b = $('btns').getBoundingClientRect(), x = Math.max(8, Math.min(innerWidth - FACE - 10, b.right - FACE)), y = Math.max(60, b.top - FACE - 14);
+  el.style.left = x + 'px'; el.style.top = y + 'px';
+  me.g.updateMatrixWorld(true);
+  faceCam.position.copy(me.head.localToWorld(V(0.03, 0.0, 0.86))); faceCam.lookAt(me.head.localToWorld(V(0, -0.005, 0)));
+  const keep = [me.g, bagGroup, myCup, phone, cart, her.g, cone].map(o => [o, o.visible]); // 袋子不擋臉
+  keep.forEach(([o]) => { o.visible = o === me.g; });
+  const sh = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
+  const vy = innerHeight - y - FACE, ex0 = renderer.toneMappingExposure; // WebGL 從下面往上算
+  renderer.setScissorTest(true); renderer.setScissor(x + 4, vy + 4, FACE - 8, FACE - 8); renderer.setViewport(x, vy, FACE, FACE);
+  renderer.toneMappingExposure = 2.1; // 臉背光，補亮
+  renderer.render(scene, faceCam); renderer.toneMappingExposure = ex0;
+  renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight);
+  renderer.shadowMap.autoUpdate = sh; keep.forEach(([o, v]) => { o.visible = v; });
 }
 function doActionStandAuto() { P.sitting = null; const f = V(Math.sin(P.yaw), 0, Math.cos(P.yaw)); P.pos.addScaledVector(f, 0.9); }
 
@@ -2550,7 +2592,9 @@ function updateHUD(dt) {
       const half = Math.max(70, $('bubble').offsetWidth / 2 + 8);
       const x = clamp((p.x + 1) / 2 * innerWidth, half, Math.max(half, innerWidth - half));
       const y = clamp((1 - p.y) / 2 * innerHeight, 140, innerHeight - 40);
-      $('bubble').style.left = x + 'px'; $('bubble').style.top = y + 'px';
+      const fb = $('faceBox'); let bx = x; // 別蓋到假笑的臉
+      if (fb.classList.contains('on')) { const q = fb.getBoundingClientRect(); if (y > q.top && y - 44 < q.bottom && x + half > q.left && x - half < q.right) bx = Math.max(half, q.left - half); }
+      $('bubble').style.left = bx + 'px'; $('bubble').style.top = y + 'px';
       $('bubble').style.display = 'block';
     } else $('bubble').style.display = 'none';
     if (bubbleT <= 0) $('bubble').style.display = 'none';
@@ -3002,7 +3046,7 @@ function loop(now) {
   updateWorld(dt);
   updateCamera(dt);
   updateHUD(dt);
-  renderer.render(scene, camera);
+  renderer.render(scene, camera); drawFace();
   requestAnimationFrame(loop);
 }
 renderBags();
