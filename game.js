@@ -10,6 +10,7 @@ const wrap = a => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 // ================= 基本設定 =================
+const EASE = 0.9;                  // 難度：1＝原本，0.9＝怒氣漲幅、體力消耗、吵架扣血少一成，作答時間多一成
 const GAME_SECONDS = 360;          // 14:00 → 21:00
 const CORR_HALF = 6;               // 走廊半寬
 const SHOP_DEPTH = 12;             // 店深
@@ -838,7 +839,7 @@ const addSin = (k, d) => { if (k) sins[k] = (sins[k] || 0) + d; };
 const topSins = () => Object.keys(sins).filter(k => sins[k] > 0).sort((a, b) => sins[b] - sins[a]);
 function changeMood(d, why) {
   if (d < 0 && fx.shield) { fx.shield = false; toast(`${why ? why + '：' : ''}免死金牌擋掉了`, 'good'); return; }
-  d = Math.sign(d) * Math.max(1, Math.round(Math.abs(d) * (d > 0 ? 0.5 : 1.4))); // 難哄、易怒
+  d = Math.sign(d) * Math.max(1, Math.round(Math.abs(d) * (d > 0 ? 0.5 : 1.4 * EASE))); // 難哄、易怒
   if (d < 0) addSin(SIN_OF[why], -d);
   S.mood = clamp(S.mood + d, 0, 100);
   if (d >= 2) M.happy = S.t + 25; else if (d < 0) M.happy = 0; // 剛哄到她才有機會牽手
@@ -865,7 +866,7 @@ function ask(q, opts, time = 4, cfg = {}) {
       wrapEl.appendChild(b);
       return b;
     });
-    const a = { opts, t0: S.t, time, jitter: cfg.jitter, jt: 0, btns, finish: null };
+    const a = { opts, t0: S.t, time: time / EASE, jitter: cfg.jitter, jt: 0, btns, finish: null };
     function finish(idx) {
       if (asking !== a) return;
       asking = null; box.classList.add('hide');
@@ -1002,7 +1003,7 @@ function updateMoves(dt) {
   const wantSmile = (keys.Space || M.held.smile) && !P.collapsed && !C.on;
   M.smile = !!wantSmile && M.cramp <= 0;
   M.smileT = M.smile ? M.smileT + dt : Math.max(0, M.smileT - dt * 2);
-  if (M.smile) S.stamina = Math.max(0, S.stamina - 1.2 * dt);
+  if (M.smile) S.stamina = Math.max(0, S.stamina - 1.2 * EASE * dt);
   if (M.smileT > 6) { M.smileT = 0; M.cramp = 4; toast('臉抽筋了', 'bad'); }
   // 偷滑手機：站著也能回體力，但會變慢
   M.phone = !!M.held.phone && free && !M.hand && !M.smile;
@@ -1283,7 +1284,7 @@ function updatePlayer(dt) {
   if (P.sitting) drain = -7;
   else if (moving) drain = 0.3 + 0.1 * load + (sprint ? 1.1 : 0);
   else drain = 0.12 + 0.04 * load;
-  S.stamina = clamp(S.stamina - drain * dt, 0, 100);
+  S.stamina = clamp(S.stamina - drain * (drain > 0 ? EASE : 1) * dt, 0, 100);
 
   // 畫面
   me.g.position.copy(P.pos); me.g.rotation.y = P.yaw;
@@ -1795,7 +1796,7 @@ function updateClaw(dt) {
     ix = clamp((keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x, -1, 1);
     iz = clamp((keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0) + joy.y, -1, 1);
     C.idle += dt;
-    if (C.idle > 14) S.mood = clamp(S.mood - 1.2 * dt, 0, 100);
+    if (C.idle > 14) S.mood = clamp(S.mood - 1.2 * EASE * dt, 0, 100);
     if (C.idle > 14 && C.idle - dt <= 14) say('你要瞄多久？');
   }
   // 天車有慣性，爪子像鐘擺會晃，等它停再下比較準
@@ -1947,7 +1948,7 @@ async function techEvent(shop) {
     if (B.n !== fights) { fights = B.n; t = 0; line = 0; } // 吵完一架，重新開始累積
     if (fx.call > S.t) continue;                           // 她在講電話，沒空氣你
     t += lastDt; total += lastDt;
-    addSin('tech', (1 + t * 0.2) * lastDt); S.mood = clamp(S.mood - (1 + t * 0.2) * lastDt, 0, 100); // 待越久漲越快
+    addSin('tech', (1 + t * 0.2) * lastDt); S.mood = clamp(S.mood - (1 + t * 0.2) * EASE * lastDt, 0, 100); // 待越久漲越快
     if (there) H.yawOverride = faceToward(P.pos);
     if (line < TECH_LINES.length && t > TECH_LINES[line][0]) { yell(TECH_LINES[line++][1]); F.react = 0.3; }
   }
@@ -1993,7 +1994,7 @@ async function orderAtCounter() {
   await wait(1); // 改單
   if (S.over || order !== o || o.given) return;
   const next = tweak(o.want, 1), k = next.findIndex((v, i) => v !== o.want[i]);
-  const a = await ask(`她傳訊息：「${DRINK_SLOTS[k][o.want[k]]}可以改成${DRINK_SLOTS[k][next[k]]}嗎」`, [{ label: '重排一次（體力 -15）' }, { label: '直接拿這杯（怒氣 +17）' }], 6);
+  const a = await ask(`她傳訊息：「${DRINK_SLOTS[k][o.want[k]]}可以改成${DRINK_SLOTS[k][next[k]]}嗎」`, [{ label: '重排一次（體力 -15）' }, { label: '直接拿這杯（怒氣 +15）' }], 6);
   if (S.over || order !== o) return;
   if (a === 0) { S.stamina = Math.max(1, S.stamina - 15); o.want = o.got = next; toast('重買了一杯　體力 -15'); }
   else { o.refused = true; changeMood(-12, '沒幫她改'); S.lastLine = '已經做好了啦'; }
@@ -2016,7 +2017,7 @@ async function drinkEvent(shop) {
   while (!o.given && t < 60 && !S.over) {
     await nextFrame(); t += lastDt; H.yawOverride = faceToward(P.pos);
     if (!o.got && !asking && t > next && nag < DRINK_NAG.length) { yell(DRINK_NAG[nag++], '她在外面喊'); next = t + 5; }
-    if (t > 36) { addSin('drink', 1.2 * lastDt); S.mood = clamp(S.mood - 1.2 * lastDt, 0, 100); }
+    if (t > 36) { addSin('drink', 1.2 * lastDt); S.mood = clamp(S.mood - 1.2 * EASE * lastDt, 0, 100); }
   }
   if (S.over) return;
   order = null; if (asking) asking.finish(-1);
@@ -2348,7 +2349,7 @@ async function foodEvent(shop) {
     if (t > 16 && !out) { out = true; H.yawOverride = faceToward(P.pos); }
     if (!out) continue;
     H.yawOverride = faceToward(P.pos); her.arms.forEach(a => { a.rotation.x = -1.15; });
-    late += lastDt; addSin('seat', 1.4 * lastDt); S.mood = clamp(S.mood - 1.4 * lastDt, 0, 100);
+    late += lastDt; addSin('seat', 1.4 * lastDt); S.mood = clamp(S.mood - 1.4 * EASE * lastDt, 0, 100);
     if (late > nag * 6) yell(FOOD_NAG[nag++ % FOOD_NAG.length], '她端著餐盤');
   }
   if (S.over) return;
@@ -2851,7 +2852,7 @@ async function startFight() {
     const beg = !begged && B.you <= 50 && topSins().length > 0;
     const [i, sec] = await vsAsk(opts, 2, true, beg);
     if (i === 'sorry') { begged = true; perfect = false; if (await vsSorry()) { peace = true; break; } continue; }
-    if (i < 0) { perfect = false; S.lastLine = '……'; vsHit('you', 20, '沒回話'); vsSay('你又不講話了', 'her'); B.talk = 0.8; await bwait(1.3); continue; }
+    if (i < 0) { perfect = false; S.lastLine = '……'; vsHit('you', 18, '沒回話'); vsSay('你又不講話了', 'her'); B.talk = 0.8; await bwait(1.3); continue; }
     if (i === 3) { // 直接切影片，看完直接結束
       await preach(); closeFight(); S.lastLine = '我冷靜了'; return endGame('hit');
     }
@@ -2861,10 +2862,10 @@ async function startFight() {
     await bwait(0.45);
     if (lv === 2) { vsHit('her', quick ? 36 : 26, quick ? '秒回' : '嘴到了'); B.v = 0.45; }
     else if (lv === 1) { vsHit('her', 8, '普通'); }
-    else { vsHit('you', 28, '踩雷'); B.v = 1; }
+    else { vsHit('you', 25, '踩雷'); B.v = 1; }
     await bwait(0.5);
     vsSay(back, 'her'); B.talk = 0.8;
-    if (lv === 1) vsHit('you', 8, '被回嗆');
+    if (lv === 1) vsHit('you', 7, '被回嗆');
     await bwait(1.2);
   }
   $('vsOpts').innerHTML = ''; $('vsBar').style.width = '0';
@@ -2926,7 +2927,7 @@ function loop(now) {
     S.t += dt;
     const ready = waits.filter(w => w.t <= S.t); waits = waits.filter(w => w.t > S.t); ready.forEach(w => w.r());
     updateMoves(dt); updateCards(dt); updatePlayer(dt); updateHer(dt); updateTech(); updateEx(dt); updateDemo(dt); updateClaw(dt); updateAsk(dt);
-    if (!M.hand && fx.call < S.t) S.mood = Math.max(0, S.mood - 0.15 * dt); // 逛久了自己會煩，要一直哄
+    if (!M.hand && fx.call < S.t) S.mood = Math.max(0, S.mood - 0.15 * EASE * dt); // 逛久了自己會煩，要一直哄
     if (S.stamina <= 0) endGame('dead');
     else if (S.mood <= 0) startFight();
     else if (S.t >= GAME_SECONDS) endGame('win');
