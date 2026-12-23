@@ -896,6 +896,8 @@ function updateAsk(dt) {
 // ================= 輸入 =================
 const keys = {};
 addEventListener('keydown', e => {
+  if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) { if (!$('help').classList.contains('hide')) $('help').classList.add('hide'); else setPause(!S.paused); return; }
+  if (S.paused) return;
   keys[e.code] = true;
   if (B.on) { if (B.ask && /^Digit[12345]$/.test(e.code)) { const n = +e.code[5]; if (n <= B.ask.n) B.ask.done(n - 1); else if (n === 5 && B.ask.beg) B.ask.done('sorry'); } if (e.code === 'Space') e.preventDefault(); return; }
   if (!e.repeat && S.started && !S.over) {
@@ -3023,6 +3025,7 @@ if (new URLSearchParams(location.search).get('jump') === 'fight') $('go').addEve
 let lastDt = 0, prev = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - prev) / 1000); prev = now; lastDt = dt;
+  if (S.paused) { requestAnimationFrame(loop); return; } // 停在原地，計時、體力、怒氣都不動
   if (B.on) { // 吵架時商場整個暫停
     updateFight(dt); renderer.render(vs, vsCam); requestAnimationFrame(loop); return;
   }
@@ -3070,6 +3073,18 @@ $('go').addEventListener('click', () => {
 });
 $('again').addEventListener('click', () => { try { sessionStorage.setItem('pg-again', 1); } catch { /* 存不了就回選單 */ } location.reload(); });
 $('home').addEventListener('click', () => location.reload());
+// 右上角齒輪
+function setPause(on) {
+  if (on && (!S.started || S.over || !$('preach').className.match(/hide|pre/))) return;
+  S.paused = on; $('pause').classList.toggle('hide', !on);
+  if (on) { restJoy(); endLook(); for (const k in keys) keys[k] = false; M.held.phone = M.held.smile = false; }
+}
+$('gear').addEventListener('click', () => { $('gear').blur(); setPause(true); });
+$('resume').addEventListener('click', () => { $('resume').blur(); setPause(false); });
+$('pRestart').addEventListener('click', () => $('again').click());
+$('pHelp').addEventListener('click', () => $('help').classList.remove('hide'));
+$('pHome').addEventListener('click', () => location.reload());
+document.addEventListener('visibilitychange', () => { if (document.hidden) setPause(true); }); // 切出去自動暫停
 $('share').addEventListener('click', doShare);
 $('openBook').addEventListener('click', openBook);
 $('openHelp').addEventListener('click', () => $('help').classList.remove('hide'));

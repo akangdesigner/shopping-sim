@@ -238,3 +238,15 @@ canvas{display:block}
 
 #faceBox{position:fixed;width:124px;height:124px;border:5px solid #fff;border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,.35);z-index:9;pointer-events:none;visibility:hidden}
 #faceBox.on{visibility:visible;animation:deal .12s}
+
+/* 右上角齒輪與暫停選單 */
+#gear{position:fixed;top:calc(12px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));width:44px;height:44px;padding:0;border:0;border-radius:14px;background:rgba(30,24,36,.72);display:none;align-items:center;justify-content:center;z-index:31;cursor:pointer;touch-action:manipulation}
+.playing #gear{display:flex}
+.fighting #gear{top:calc(66px + env(safe-area-inset-top))}
+@media (max-width:500px){.playing #hud{left:10px;transform:none;width:calc(100vw - 74px)}}
+#pause{position:fixed;inset:0;z-index:35;background:rgba(40,20,40,.6);display:flex;align-items:center;justify-content:center;padding:20px}
+#pause .box{background:#fff8ee;border:4px solid #222;border-radius:22px;padding:18px 22px 22px;width:min(320px,100%);text-align:center}
+#pause h2{font-size:24px}
+#pause button{display:block;width:100%;margin-top:10px;padding:12px;border:3px solid #222;border-radius:14px;background:#fff;color:#222;font:900 18px "PingFang TC","Noto Sans TC",sans-serif;cursor:pointer}
+#pause #resume{background:#ff7aa2;color:#fff}
+#help{z-index:45}

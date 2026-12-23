@@ -33,6 +33,7 @@
   </div>
   <span id="clock">14:00</span>
 </div>
+<button id="gear" aria-label="暫停與選單"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#fff" stroke-width="2.2"><circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="2.2"/><path stroke-width="3.6" d="M12 2v3.6M12 18.4V22M2 12h3.6M18.4 12H22M4.9 4.9l2.6 2.6M16.5 16.5l2.6 2.6M19.1 4.9l-2.6 2.6M7.5 16.5l-2.6 2.6"/></svg></button>
 <div id="task" class="hide"></div>
 <div id="fx"></div>
 <div id="warn"></div>
@@ -90,6 +91,16 @@
   </div>
 </div>
 
+<div id="pause" class="hide">
+  <div class="box">
+    <h2>暫停中</h2>
+    <button id="resume">繼續陪她逛</button>
+    <button id="pRestart">重新開始</button>
+    <button id="pHelp">操作手冊</button>
+    <button id="pHome">回主畫面</button>
+  </div>
+</div>
+
 <div id="help" class="page hide">
   <div class="top"><button id="helpBack">返回</button><b>操作手冊</b></div>
   <div class="in">
@@ -110,6 +121,7 @@
       <li><span><kbd class="pink">空白鍵</kbd></span>假笑，按住不放</li>
       <li><span><kbd class="yellow">F</kbd></span>做黃色按鈕上寫的事</li>
       <li><span><kbd>1</kbd><kbd>2</kbd></span>用卡片</li>
+      <li><span><kbd>Esc</kbd></span>暫停，也可以按右上角齒輪</li>
     </ul>
     <h2>會遇到什麼事</h2>
     <p class="goal">撐到 21:00 就贏。體力用光，或吵架吵輸，就結束。</p>
