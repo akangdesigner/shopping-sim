@@ -825,7 +825,7 @@ const GRUDGES = {
   lost: { why: ['跟丟了', '人不在'], sorry: '跟丟', q: '你剛剛整個人不見欸', o: [['沒有你我也不知道要去哪', 2, '……少來'], ['人太多了', 1, '人哪裡多'], ['你走太快', 0, '我走太快？']] },
   bump: { why: ['撞到她'], sorry: '一直撞你', q: '你今天撞我幾次了', o: [['想離你近一點', 2, '……走旁邊就好'], ['不小心的', 1, '每次都不小心'], ['你突然停下來啊', 0, '怪我喔']] },
   lip: { why: ['選錯了', '拿錯了'], sorry: '搞錯口紅', q: '口紅色號你也可以搞錯', o: [['你擦哪支都好看啊', 2, '……算你會講'], ['店裡燈光怪怪的', 1, '燈很正常'], ['不就都紅色', 0, '都紅色？']] },
-  look: { why: ['選錯', '敷衍', '離太遠'], sorry: '沒認真看你試穿', q: '我試穿你根本沒在看', o: [['有啊，你還轉了一圈', 2, '……你有看喔'], ['有啦有看', 1, '那我穿什麼顏色'], ['每套都差不多', 0, '差不多？']] },
+  look: { why: ['選錯', '敷衍', '離太遠', '看錯鞋子'], sorry: '沒認真看你試穿', q: '我試穿你根本沒在看', o: [['有啊，你還轉了一圈', 2, '……你有看喔'], ['有啦有看', 1, '那我穿什麼顏色'], ['每套都差不多', 0, '差不多？']] },
   words: { why: ['說錯話', '不講話', '沒回答', '答錯'], sorry: '亂回話', q: '我問你話你都亂回', o: [['我怕講錯你不開心', 2, '……我有那麼可怕嗎'], ['我有認真回', 1, '哪一句認真'], ['你問題很多欸', 0, '我問題多？']] },
   claw: { why: ['放棄了'], sorry: '放棄那隻娃娃', q: '一隻娃娃你也夾不到', o: [['它沒你可愛，不夾了', 2, '……噁心'], ['機台有問題', 1, '別人都夾得到'], ['不然你來夾', 0, '那我要你幹嘛']] },
   drink: { why: ['買太久', '買錯了', '沒幫她改'], sorry: '買錯飲料', q: '叫你買杯飲料搞成這樣', o: [['我再去排，你坐著等', 2, '……不用啦'], ['店員聽錯了', 1, '你推給店員？'], ['喝起來還不是一樣', 0, '哪裡一樣']] },
@@ -1471,7 +1471,7 @@ function updateHer(dt) {
   }
 
   // 停下來就把腳收好（坐著試鞋時不動）
-  if (H.state === 'event' && her.root.position.y > -0.2) { her.root.position.y = 0; her.legs.forEach(l => { l.rotation.x *= Math.max(0, 1 - dt * 12); }); }
+  if (H.state === 'event' && !H.fit && her.root.position.y > -0.2) { her.root.position.y = 0; her.legs.forEach(l => { l.rotation.x *= Math.max(0, 1 - dt * 12); }); }
   her.g.position.copy(H.pos); her.g.rotation.y = H.yaw;
   const handZ = M.reach > 0 ? -0.95 + Math.sin(S.t * 7) * 0.12 : M.hand ? -0.22 : 0;
   her.arms[0].rotation.z += (handZ - her.arms[0].rotation.z) * Math.min(1, dt * 7);
@@ -1745,38 +1745,78 @@ async function fittingRoom(shop, caught) {
   else { say(`買第 ${liked + 1} 套`, 2); await wait(1.2); addBags(1, '又一袋給你'); }
 }
 
-// ---------- 鞋店：坐著等她試鞋 ----------
-async function shoesEvent(shop) {
-  const seat = shop.herSeat;
-  await herWalkTo([seat.pos.clone()]);
-  H.yawOverride = seat.yaw;
-  her.root.position.y = -0.3; her.legs.forEach(l => l.rotation.x = -1.4);
-  say('我試穿一下，你等我', 2.5);
-  setTask('等她試鞋（可以偷坐）');
-  const rounds = 3;
-  for (let k = 0; k < rounds && !S.over; k++) {
-    await wait(rand(5, 7.5));
-    say(k ? '那這雙呢？' : `這雙${shop.name}呢？`, 3);
-    setTask('過去看她的鞋');
-    const near = () => distToHer() < 4.5 && !P.sitting;
-    const opts = [
-      { label: '好看', ok: true, line: '對吧！' },
-      { label: '跟剛剛那雙一樣啊', ok: false, line: '哪裡一樣？？' },
-      { label: '妳穿都好看', ok: false, line: '你很敷衍欸' },
-    ].sort(() => Math.random() - 0.5);
-    const idx = await ask('「這雙呢？」（要走到她旁邊看）', opts, 4.5, { jitter: S.stamina < 35 });
-    if (S.over) return;
-    if (idx < 0) { changeMood(-10, '沒回答'); say('你根本沒在看'); S.stats.wrong++; S.lastLine = '……'; }
-    else if (!near()) { changeMood(-12, '離太遠'); say('你坐那麼遠看得到喔？'); S.stats.wrong++; S.lastLine = opts[idx].label; }
-    else if (opts[idx].ok) { changeMood(4); say(opts[idx].line); S.stats.right++; S.lastLine = opts[idx].label; }
-    else { changeMood(-9, '答錯'); say(opts[idx].line); S.stats.wrong++; S.lastLine = opts[idx].label; }
-    setTask('等她試鞋（可以偷坐）');
-  }
-  await wait(1.5);
-  her.root.position.y = 0; her.legs.forEach(l => l.rotation.x = 0);
-  if (Math.random() < 0.5) { say('還是不買好了', 2); await wait(1.5); }
-  else { say('買剛剛第一雙', 2); await wait(1.2); addBags(1, '鞋盒給你'); }
+// ---------- 鞋店：她穿新鞋走給你看，看走路的樣子猜合不合腳 ----------
+const SHOE_LIST = [['紅色', '#c8313f'], ['白色', '#f4f0e8'], ['黑色', '#232126'], ['藍色', '#3f6fae'], ['綠色', '#3f8a63'], ['黃色', '#e0a92e']];
+const FITS = [{ k: 'small', label: '太小', yes: '對，腳趾好擠' }, { k: 'ok', label: '剛好', yes: '對吧，好好走' }, { k: 'big', label: '太大', yes: '對，後面一直掉' }];
+// 鞋子以鞋尖為軸，太大的時候腳跟才掉得下來
+const herShoes = her.legs.map(l => {
+  const [, sole, top] = l.children, g = new THREE.Group(); g.position.set(0, -0.835, 0.17); l.add(g);
+  for (const m of [sole, top]) { m.position.sub(g.position); g.add(m); }
+  const foot = mesh(capG, her.face.skin, 0, -0.785, 0.035, l); foot.scale.set(0.042, 0.038, 0.105); foot.visible = false;
+  return { g, top, foot, was: top.material };
+});
+function wearShoes(color, kind) {
+  const z = kind === 'big' ? 1.35 : kind === 'small' ? 0.8 : 1;
+  herShoes.forEach(s => { s.top.material = color ? mat(color, 0.5) : s.was; s.g.scale.set(kind === 'big' ? 1.18 : 1, 1, color ? z : 1); s.g.rotation.x = 0; s.foot.visible = !!color; });
 }
+function gait(kind, ph) { // 太大：拖著走、腳跟一直掉；太小：一拐一拐；剛好：正常走
+  const a = Math.sin(ph), [l, r] = her.legs, amp = kind === 'big' ? 0.3 : 0.5;
+  l.rotation.x = a * amp; r.rotation.x = -a * (kind === 'small' ? 0.16 : amp);
+  const limp = kind === 'small' ? Math.max(0, Math.cos(ph)) : 0;
+  her.root.rotation.z = limp * 0.26; her.root.rotation.x = kind === 'small' ? 0.1 : 0;
+  her.root.position.y = kind === 'ok' ? Math.abs(a) * 0.05 : limp * 0.025;
+  her.arms[0].rotation.x = -l.rotation.x; her.arms[1].rotation.x = -r.rotation.x; her.arms[1].rotation.z = limp * 0.7;
+  herShoes.forEach((s, i) => { const up = kind === 'big' ? Math.max(0, Math.cos(ph) * (i ? 1 : -1)) : 0; s.g.rotation.x = -0.8 * up; her.legs[i].position.y = 0.85 + up * 0.21; }); // 腳抬起來，鞋跟掛在後面
+}
+function restPose() { her.root.rotation.set(0, 0, 0); her.root.position.y = 0; [...her.legs, ...her.arms].forEach(m => { m.rotation.x = 0; }); her.arms[1].rotation.z = 0; herShoes.forEach((s, i) => { s.g.rotation.x = 0; her.legs[i].position.y = 0.85; }); }
+async function shoeWalk(kind, points, each) {
+  const v = { ok: 1.7, big: 1.25, small: 1.2 }[kind]; let ph = 0, rest = 0, next = Math.PI * 4;
+  for (const p of points) while (!S.over) {
+    await nextFrame(); each && each();
+    if (rest > 0) { rest -= lastDt; her.root.rotation.z *= 0.9; continue; }
+    const dx = p.x - H.pos.x, dz = p.z - H.pos.z, d = Math.hypot(dx, dz); if (d < 0.05) break;
+    H.yaw = wrap(H.yaw + clamp(wrap(Math.atan2(dx, dz) - H.yaw), -9 * lastDt, 9 * lastDt));
+    const st = Math.min(d, v * lastDt); H.pos.x += dx / d * st; H.pos.z += dz / d * st;
+    ph += lastDt * (kind === 'big' ? 5.5 : 6.5); gait(kind, ph);
+    if (kind === 'small' && ph > next) { next += Math.PI * 4; rest = 0.45; } // 走兩步停一下
+  }
+}
+async function shoesEvent(shop) {
+  const s = shop.side, seat = shop.herSeat, x = s * (CORR_HALF + 6.7), from = V(x, 0, shop.zc + 6.6), to = V(x, 0, shop.zc + 3.4);
+  const near = () => distToHer() < 7 && !P.sitting && !M.phone, watch = () => { camFocus = near() ? 'shoes' : false; };
+  const sit = () => { H.pos.copy(seat.pos); H.yawOverride = seat.yaw; restPose(); her.root.position.y = -0.3; her.legs.forEach(l => { l.rotation.x = -1.4; }); };
+  let kinds; do kinds = [0, 1, 2].map(() => pick(FITS).k); while (new Set(kinds).size < 2);
+  const pairs = mix([...SHOE_LIST]).slice(0, 3), ids = mix([...shoeAsk]);
+  await herWalkTo([seat.pos.clone()]); H.fit = true; sit(); say('我試幾雙，你幫我看', 2.5);
+  let buy = -1;
+  for (let k = 0; k < 3 && !S.over; k++) {
+    const kind = kinds[k], [name, color] = pairs[k];
+    setTask('她在換鞋（可以偷坐）'); await wait(rand(2.8, 4)); if (S.over) return;
+    wearShoes(color, kind); say(`${name}這雙，${ids[k]}`, 3);
+    await waitPlayerNear(6.5, shop.name, '走近一點，看她走路'); if (S.over) return;
+    setTask('看她走路，鞋子合不合腳'); her.root.position.y = 0; H.yawOverride = null;
+    await shoeWalk(kind, [from, to], watch); if (S.over) return;
+    if (kind === 'ok') { const y0 = H.yaw; for (let t = 0; t < 0.8 && !S.over;) { await nextFrame(); t += lastDt; H.yaw = y0 + Math.min(1, t / 0.8) * Math.PI * 2; } }
+    restPose(); H.yawOverride = faceToward(P.pos); watch();
+    const idx = await ask('「這雙合腳嗎？」', FITS.map(f => ({ label: f.label })), 4);
+    const seen = near(); camFocus = false; if (S.over) return;
+    if (idx < 0) { changeMood(-10, '沒回答'); say('你根本沒在看'); S.stats.wrong++; S.lastLine = '……'; }
+    else {
+      S.lastLine = `${FITS[idx].label}吧`;
+      if (!seen) { changeMood(-12, '離太遠'); say('你那麼遠看得到喔？'); S.stats.wrong++; }
+      else if (FITS[idx].k === kind) { changeMood(6, '看對了'); say(FITS[idx].yes); S.stats.right++; }
+      else { changeMood(-11, '看錯鞋子'); say('你根本沒在看我走路'); S.stats.wrong++; }
+    }
+    if (kind === 'ok') buy = k;
+    await wait(1.4); if (S.over) return;
+    H.yawOverride = null; await shoeWalk(kind, [seat.pos]); if (S.over) return; sit();
+  }
+  if (S.over) return;
+  await wait(1.2); wearShoes(null); restPose(); H.fit = false;
+  if (buy < 0) { say('都不合腳，算了', 2); await wait(1.5); }
+  else { say(`買${pairs[buy][0]}那雙`, 2); await wait(1.2); addBags(1, '鞋盒給你'); }
+}
+const shoeAsk = ['你看我走一下', '你幫我看合不合腳', '你看後面'];
 
 // ---------- 夾娃娃店：夾到她要的那隻，或是認輸 ----------
 const C = { on: false, game: null, phase: '', t: 0, x: 0, z: 0, vx: 0, vz: 0, sx: 0, sz: 0, wx: 0, wz: 0, h: 0, open: 1, got: null, target: null, tries: 0, slip: 9, idle: 0, sim: 0, result: null };
@@ -2434,6 +2474,9 @@ function updateCamera(dt) {
   } else if (camFocus === 'food') { // 從走道側拍兩個人面對面吃飯
     const t = food.won, s = food.shop.side * t.side;
     wantPos = V(t.x + s * 2.5, 1.75, t.z + 0.5); wantLook = V(t.x, 1.0, t.z);
+  } else if (camFocus === 'shoes') { // 從側面拍她走路，看得到腳跟
+    const s = Math.sign(H.pos.x), far = camera.aspect < 1 ? 3.0 : 2.1;
+    wantPos = V(H.pos.x - s * far, 0.6, H.pos.z); wantLook = V(H.pos.x, camera.aspect < 1 ? 0.6 : 0.52, H.pos.z);
   } else if (camFocus === 'claw') { // 站在機台前面，從玻璃往裡看
     const a = C.game.g.position, s = Math.sign(a.x), far = camera.aspect < 1 ? 3.3 : 2.3;
     wantPos = V(a.x - s * far, 2.5, a.z + s * C.x * 0.3); wantLook = V(a.x, 1.38, a.z + s * C.x * 0.15);
@@ -2976,7 +3019,7 @@ $('helpCards').innerHTML = Object.values(CARDS).map(c => `<li><b>${c.icon} ${c.n
 try { if (sessionStorage.getItem('pg-again')) { sessionStorage.removeItem('pg-again'); $('go').click(); } } catch { /* 無痕模式 */ }
 
 // 測試用：?debug 可以在 console 操作
-if (location.search.includes('debug')) window.DBG = { THREE, scene, camera, me, setFace, get asking() { return asking; }, H0: () => dropped, addBags, vsSay, FIGHT, changeMood, SIN_OF, sins, GRUDGES, topSins, TITLES, ENDINGS, FEATS, drawCard, cardInfo, showEnd, LAYOUT, crowd, staff, get food() { return food; }, C, renderer, get tech() { return tech; }, get ex() { return ex; }, plants, doAction, get order() { return order && { ...order, name: drinkName(order.want) }; }, G, B, startFight, F, hand, fx, roadCards, useCard, M, her, takePhoto, toggleHand, S, P, H, shops, runShop, endGame, cam: v => { camYaw = v; } };
+if (location.search.includes('debug')) window.DBG = { gait, wearShoes, THREE, scene, camera, me, setFace, get asking() { return asking; }, H0: () => dropped, addBags, vsSay, FIGHT, changeMood, SIN_OF, sins, GRUDGES, topSins, TITLES, ENDINGS, FEATS, drawCard, cardInfo, showEnd, LAYOUT, crowd, staff, get food() { return food; }, C, renderer, get tech() { return tech; }, get ex() { return ex; }, plants, doAction, get order() { return order && { ...order, name: drinkName(order.want) }; }, G, B, startFight, F, hand, fx, roadCards, useCard, M, her, takePhoto, toggleHand, S, P, H, shops, runShop, endGame, cam: v => { camYaw = v; } };
 // ?debug&cards：全部的卡一次看完
 if (window.DBG && location.search.includes('cards')) setTimeout(() => {
   const o = document.createElement('div'); o.style.cssText = 'position:fixed;inset:0;z-index:99;overflow:auto;background:#333;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;padding:10px;align-content:start';
