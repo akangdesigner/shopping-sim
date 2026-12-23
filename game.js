@@ -103,7 +103,7 @@ function collide(p, r) {
 }
 // 鏡頭往後拉時撞到牆就停在牆前面
 function cameraReach(from, to) {
-  for (let t = 0.15; t <= 1; t += 0.05) {
+  for (let t = 0.15; t <= 1; t += 0.02) {
     const x = from.x + (to.x - from.x) * t, y = from.y + (to.y - from.y) * t, z = from.z + (to.z - from.z) * t;
     for (const c of colliders) if (c.top > y - 0.1 && x > c.minX - 0.2 && x < c.maxX + 0.2 && z > c.minZ - 0.2 && z < c.maxZ + 0.2) return Math.max(0.15, t - 0.08);
   }
@@ -924,6 +924,7 @@ function endLook() {
 }
 function restJoy() { const el = $('joy'); joy.id = null; joy.x = joy.y = 0; joy.far = false; el.classList.remove('far', 'on'); el.style.left = el.style.top = ''; $('knob').style.transform = ''; }
 function usedPad(id) { setTimeout(() => $(id).classList.add('used'), 2500); } // 用過就把說明字收掉
+document.addEventListener('gesturestart', e => e.preventDefault()); // iPhone 兩隻手指一起按時，不要把網頁放大
 const joy = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
 renderer.domElement.addEventListener('pointerdown', e => {
   if (!S.started) return;
@@ -996,6 +997,7 @@ function takePhoto() {
   } else if (ok && M.freePhoto !== H.lastDoor) { M.freePhoto = H.lastDoor; changeMood(2); say('欸偷拍喔'); }
   else say(ok ? '拍夠了沒' : '你在拍什麼');
 }
+const smileShake = () => M.cramp > 0 ? Math.max(0, (M.cramp - 3) * 1.6) : M.smile ? 0.35 + 0.65 * (M.smileT / 6) ** 1.5 : 0;
 function updateMoves(dt) {
   M.handCD -= dt; M.photoCD -= dt; M.cramp -= dt;
   const free = !P.sitting && !P.collapsed;
@@ -1004,7 +1006,7 @@ function updateMoves(dt) {
   M.smile = !!wantSmile && M.cramp <= 0;
   M.smileT = M.smile ? M.smileT + dt : Math.max(0, M.smileT - dt * 2);
   if (M.smile) S.stamina = Math.max(0, S.stamina - 1.2 * EASE * dt);
-  if (M.smileT > 6) { M.smileT = 0; M.cramp = 4; toast('臉抽筋了', 'bad'); }
+  if (M.smileT > 6) { M.smileT = 0; M.cramp = 4; toast('臉抽筋了', 'bad'); if (navigator.vibrate) navigator.vibrate(200); }
   // 偷滑手機：站著也能回體力，但會變慢
   M.phone = !!M.held.phone && free && !M.hand && !M.smile;
   if (M.phone) S.stamina = Math.min(100, S.stamina + 2.5 * dt);
@@ -1020,6 +1022,9 @@ function updateMoves(dt) {
   }
   $('smile').textContent = C.on ? '不夾了' : ex && !ex.done ? '打招呼' : '假笑';
   $('smile').classList.toggle('on', M.smile); $('smile').classList.toggle('call', !!H.look);
+  const sk = smileShake(), jig = (a, n) => `translate(${(Math.sin(S.t * a) * n * sk).toFixed(1)}px,${(Math.cos(S.t * a * 1.3) * n * sk).toFixed(1)}px)`;
+  $('smile').style.transform = sk ? `${jig(67, 4)} scale(.94)` : '';
+  $('face').style.transform = sk ? `${jig(61, 3)} scale(${(1 + sk * 0.25).toFixed(2)})` : '';
   $('act').classList.toggle('on', M.phone); $('act').classList.toggle('call', !!H.photo);
   document.body.classList.toggle('asking', !!asking);
   $('face').textContent = P.collapsed ? '😵' : M.cramp > 0 ? '🥴' : M.smile ? '😁' : P.sitting || M.phone ? '😌' : S.stamina < 25 ? '😩' : S.stamina < 60 ? '😑' : '🙂';
@@ -1311,6 +1316,11 @@ function updatePlayer(dt) {
     if (P.hiding) { me.root.position.y = -0.42; me.legs.forEach(l => { l.rotation.x = -1.35; }); me.head.rotation.x = 0.3; }
     if (M.hand) { me.arms[0].rotation.x = 0; me.arms[0].rotation.z = -0.22; me.arms[1].rotation.z = 0.22; }
   }
+  // 假笑硬撐：越久抖越大，抽筋那一下最大
+  const k = P.collapsed || S.over ? 0 : smileShake();
+  me.root.position.x = Math.sin(S.t * 71) * 0.022 * k;
+  me.root.rotation.z = Math.sin(S.t * 57) * 0.035 * k;
+  me.head.rotation.z = Math.sin(S.t * 83) * 0.13 * k + (M.cramp > 0 && !P.collapsed ? 0.2 : 0);
 }
 function doActionStandAuto() { P.sitting = null; const f = V(Math.sin(P.yaw), 0, Math.cos(P.yaw)); P.pos.addScaledVector(f, 0.9); }
 
@@ -2489,10 +2499,16 @@ function updateCamera(dt) {
     const f = V(Math.sin(camYaw), 0, Math.cos(camYaw));
     const from = P.pos.clone().setY(1.6);
     wantPos = P.pos.clone().addScaledVector(f, -4.6).setY(2.6);
-    const reach = cameraReach(from, wantPos);
-    camReach += (reach - camReach) * (1 - Math.exp(-(reach < camReach ? 18 : 4) * dt)); // 遇牆快縮、離牆慢放
+    let reach = cameraReach(from, wantPos);
+    for (const o of [-0.6, -0.4, -0.2, 0.2, 0.4, 0.6]) { // 先探左右兩邊，快轉到牆就提早慢慢靠近，不會突然放大
+      const side = cameraReach(from, V(P.pos.x - Math.sin(camYaw + o) * 4.6, 2.6, P.pos.z - Math.cos(camYaw + o) * 4.6));
+      reach = Math.min(reach, side + (1 - side) * Math.abs(o) / 0.8);
+    }
+    camReach += (reach - camReach) * (1 - Math.exp(-(reach < camReach ? 7 : 3) * dt)); // 遇牆縮、離牆慢放
+    const hard = cameraReach(from, wantPos); if (camReach > hard + 0.12) camReach = hard + 0.12; // 不能穿到牆後面
     wantPos.lerpVectors(from, wantPos.clone(), camReach);
-    wantLook = P.pos.clone().addScaledVector(f, 2.5).setY(1.15);
+    wantPos.y = 2.6 + (1 - camReach) * 1.5; // 後面沒位子就往上升，人不會變很大
+    wantLook = P.pos.clone().addScaledVector(f, 2.5 * camReach).setY(1.15);
   }
   camRate = camFocus || !S.started ? 4 : Math.min(20, camRate + dt * 16); // 特寫切回來先慢後快
   const k = 1 - Math.exp(-camRate * dt);
@@ -3015,7 +3031,7 @@ $('openBook').addEventListener('click', openBook);
 $('openHelp').addEventListener('click', () => $('help').classList.remove('hide'));
 $('helpBack').addEventListener('click', () => $('help').classList.add('hide'));
 $('menuN').textContent = countText();
-$('helpCards').innerHTML = Object.values(CARDS).map(c => `<li><b>${c.icon} ${c.name}</b>${c.tip}</li>`).join('');
+$('helpCards').innerHTML = Object.values(CARDS).map(c => `<li><em style="background:${c.color}">${c.icon}</em><div><b>${c.name}</b><p>${c.tip}</p></div></li>`).join('');
 try { if (sessionStorage.getItem('pg-again')) { sessionStorage.removeItem('pg-again'); $('go').click(); } } catch { /* 無痕模式 */ }
 
 // 測試用：?debug 可以在 console 操作

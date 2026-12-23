@@ -36,6 +36,7 @@ canvas{display:block}
 #act{background:#ffd23f}#smile{background:#ffb3c9}
 #btns .on{filter:brightness(.85);transform:scale(.94)}
 #btns .call{animation:call .4s infinite alternate}
+#btns .on{animation:none}
 #joy.far{border-color:#ffd23f;background:rgba(255,210,63,.35)}
 #cards{position:fixed;left:50%;bottom:calc(-14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;z-index:11}
 .card{--y:0px;--r:0deg;width:76px;height:106px;margin:0 -3px;border:4px solid #fff;border-radius:12px;background:var(--c);box-shadow:0 3px 12px rgba(0,0,0,.35);display:flex;flex-direction:column;align-items:center;padding-top:8px;touch-action:none;cursor:grab;transform:translateY(var(--y)) rotate(var(--r));transition:transform .18s;animation:deal .3s}
@@ -78,7 +79,23 @@ canvas{display:block}
 .page ul{list-style:none;padding:0;margin:0}
 .page li{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid #e8dccb;font-size:15px;line-height:1.55}
 .page li b{flex:0 0 92px}
-#help .touch{display:none}@media (pointer:coarse){#help .pc{display:none}#help .touch{display:block}}
+#help .touch{display:none}@media (pointer:coarse){#help .pc{display:none}#help .touch{display:flex}}
+#help .pad{gap:16px;align-items:center}
+#help .shot{position:relative;flex:0 0 46%;max-width:230px}
+#help .shot img{display:block;width:100%;height:auto;border:4px solid #222;border-radius:18px}
+#help .shot i{position:absolute;width:28px;height:28px;margin:-14px 0 0 -14px;border:3px solid #fff;border-radius:50%;background:#d7263d;color:#fff;font:900 15px/22px sans-serif;text-align:center}
+#help ol{list-style:none;counter-reset:n;flex:1}
+#help ol li{display:block;position:relative;counter-increment:n;padding:7px 0 7px 32px;font-size:14px;line-height:1.45}
+#help ol li::before{content:counter(n);position:absolute;left:0;top:8px;width:23px;height:23px;border-radius:50%;background:#d7263d;color:#fff;font:900 14px/23px sans-serif;text-align:center}
+#help ol b{display:block;font-size:16px}
+#help .keysList li{align-items:center}#help .keysList span{flex:0 0 176px}
+#help kbd{display:inline-block;min-width:34px;padding:4px 9px;margin-right:4px;border:2px solid #222;border-bottom-width:5px;border-radius:8px;background:#fff;font:900 14px "PingFang TC",sans-serif;text-align:center}
+#help kbd.pink{background:#ffb3c9;min-width:120px}#help kbd.yellow{background:#ffd23f}
+#help .goal{font-size:15px;line-height:1.6;margin-bottom:6px}
+#help .pics li,#helpCards li{align-items:center}
+#help .pics img{flex:none;width:132px;height:132px;border:3px solid #222;border-radius:14px;object-fit:cover}
+#help li div b{display:block;font-size:17px;line-height:1.4}#help li div p{margin-top:3px;font-size:15px;line-height:1.55}
+#helpCards em{flex:none;width:50px;height:66px;border:3px solid #fff;border-radius:9px;box-shadow:0 2px 7px rgba(0,0,0,.3);font:26px/60px sans-serif;text-align:center}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:12px}
 @media (max-width:700px){.grid{grid-template-columns:repeat(3,1fr);gap:8px}}
 .grid button{aspect-ratio:4/5;padding:0;border:0;border-radius:10px;overflow:hidden;font-family:inherit;cursor:pointer}
