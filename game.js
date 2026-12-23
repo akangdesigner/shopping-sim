@@ -2523,7 +2523,7 @@ async function endGame(kind) {
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // ---------- 稱號與分享卡 ----------
-const GAME_URL = 'https://akangdesigner.github.io/shopping-sim/'; // 換網址只改這裡
+const GAME_URL = 'https://17kuku.aiqkangber.com/shopping/'; // 換網址只改這裡
 const lay = (p, i, x, z = 0) => p.arms[i].rotation.set(x, 0, z);
 const stand = (p, x, z, ry, face = 0.2) => { p.g.position.set(x, 0, z); p.g.rotation.y = ry; setFace(p.face, face); };
 const tired = p => { setFace(p.face, 0.1); const f = p.face; f.mouth.scale.set(0.95, 0.75, 1); f.mouth.position.y = -0.095; f.brows.forEach(b => { b.rotation.z = b.userData.e * -0.42; b.position.y = 0.066; }); f.eyes.forEach(e => { e.scale.y = 0.011; }); }; // 八字眉
